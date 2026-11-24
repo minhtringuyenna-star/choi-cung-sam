@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chơi cùng Sam">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#EAF5FF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Chơi cùng Sam</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap">
+<style>
+/* VOICE: vui, mềm, chậm rãi – cho bé 2 tuổi chơi cùng ba mẹ
+   IDEA: hộp đồ chơi bằng giấy màu, mỗi ô là một món đồ chơi
+   PICTURE: hình vẽ tròn trĩnh nguyên con, chiếm gần hết màn hình
+   COLOUR/TYPE: nền trời nhạt, ô pastel, viền cam khi chạm; Baloo 2 cho khu ba mẹ
+   LAYOUT: một cột dọc điện thoại, lưới 2 cột, nút to ≥ 44px */
+:root{color-scheme:light;--ink:#1F2A44;--muted:#4A5878;--accent:#FF7A59;--blue:#2F6FDB}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#EAF5FF;color:var(--ink);font:16px/1.45 'Baloo 2',system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;gap:14px;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px)}
+.screen.on{display:flex}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none}
+.round{width:56px;height:56px;border-radius:28px;background:#fff;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 4px 0 rgba(31,42,68,.08)}
+.grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;overflow-y:auto;align-content:stretch;padding-bottom:6px}
+.tile{position:relative;border-radius:28px;background:#fff;display:flex;align-items:center;justify-content:center;min-height:130px;box-shadow:0 6px 0 rgba(31,42,68,.10);border:5px solid transparent;transition:transform .2s}
+.tile:active{transform:scale(.96)}
+.tile svg,.tile img{width:82%;height:auto;max-height:150px;pointer-events:none}
+.tile img{object-fit:cover;border-radius:20px;aspect-ratio:1/1;width:76%}
+.tile.sel{border-color:var(--accent);transform:scale(1.04)}
+.tile .spk{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:17px;background:var(--accent);display:none;align-items:center;justify-content:center}
+.tile.sel .spk{display:flex}
+.bounce{animation:bounce .5s}
+@keyframes bounce{0%{transform:scale(1)}40%{transform:scale(1.14) rotate(-3deg)}70%{transform:scale(.97)}100%{transform:scale(1.04)}}
+.spin{animation:spin .6s}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.timebar{height:18px;background:#fff;border-radius:9px;overflow:hidden;flex:none}
+.timebar i{display:block;height:100%;background:#4CC38A;border-radius:9px;transition:width 1s linear}
+.hold{position:relative}
+.hold svg.ring{position:absolute;inset:-4px;width:64px;height:64px;transform:rotate(-90deg);pointer-events:none}
+.hold svg.ring circle{fill:none;stroke:var(--accent);stroke-width:5;stroke-dasharray:189;stroke-dashoffset:189}
+.hold.holding svg.ring circle{transition:stroke-dashoffset 3s linear;stroke-dashoffset:0}
+.colors .tile{border-width:6px}
+.colors .tile.sel{border-color:var(--ink)}
+.count-box{background:#fff;border-radius:32px;padding:22px 10px;display:flex;flex-wrap:wrap;justify-content:center;gap:14px;box-shadow:0 6px 0 #BFE8D0;flex:none}
+.count-box button{width:92px;height:92px;transition:transform .3s,opacity .3s}
+.count-box svg{width:100%;height:100%;pointer-events:none}
+.bignum{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.bignum b{font-size:min(190px,24vh);line-height:1;color:#2E9E62;font-weight:800}
+.stars{display:flex;gap:10px;min-height:56px}
+.body-wrap{flex:1;display:flex;align-items:center;justify-content:center}
+.body-wrap svg{height:100%;max-height:640px;width:auto;max-width:100%}
+.part{cursor:pointer;transition:filter .2s}
+.part.lit{filter:drop-shadow(0 0 6px #FF7A59) drop-shadow(0 0 2px #FF7A59)}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.confetti i{position:absolute;top:-20px;width:14px;height:14px;border-radius:4px;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+#timeup{background:#FFF3D6;align-items:center;justify-content:center;text-align:center}
+#timeup .hint{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 24px);left:0;right:0;font-size:15px;font-weight:600;color:#5B6785}
+/* Khu vực ba mẹ */
+#parent{background:#F3F5FA;overflow-y:auto;user-select:text;-webkit-user-select:text;display:none}
+#parent.on{display:block}
+#parent h1{font-size:22px;margin:0;line-height:1.1;white-space:nowrap}
+#parent h2{font-size:18px;margin:0 0 8px}
+.card{background:#fff;border-radius:20px;padding:14px 16px;margin-top:12px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.seg button,.btn{min-height:44px;border-radius:14px;background:#E8EDF7;font-weight:700;font-size:16px;padding:0 12px}
+.seg button[aria-pressed=true],.btn.primary{background:var(--blue);color:#fff}
+.btn.warn{background:#FFE3E3;color:#9B1C22}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.checks label{min-height:40px;display:flex;align-items:center;gap:10px;font-weight:600}
+.checks input{width:22px;height:22px;accent-color:var(--blue)}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-weight:600}
+.field input,.field select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1.5px solid #CBD3E3;padding:0 12px;background:#fff;color:var(--ink)}
+.field input[type=file]{padding:9px 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid #EEF1F7}
+.row:first-of-type{border-top:0}
+.row .acts{display:flex;gap:6px;flex:none}
+.row .acts .btn{min-height:40px;font-size:14px;padding:0 10px}
+.note{font-size:14px;color:#5B6785;margin:6px 0 0}
+.ok{color:#1E7A4A}.bad{color:#9B1C22}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.filebtn input{position:absolute;inset:0;opacity:0;font-size:0}
+.rec{position:fixed;inset:0;background:rgba(31,42,68,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10;padding:16px calc(env(safe-area-inset-bottom) + 16px)}
+.rec[hidden]{display:none}
+.rec-card{background:#fff;border-radius:24px;padding:20px;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.recbtn{width:96px;height:96px;border-radius:48px;background:#E5484D;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 #B8323A}
+.recbtn.on{animation:recpulse 1s infinite}
+@keyframes recpulse{50%{box-shadow:0 0 0 14px rgba(229,72,77,.25),0 6px 0 #B8323A}}
+.rec-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.status{font-size:14px;margin:6px 0 0;font-weight:600}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- MÀN HÌNH CHÍNH -->
+<section class="screen on" id="home" aria-label="Màn hình chính">
+  <div class="bar">
+    <svg width="64" height="64" viewBox="0 0 100 100" aria-hidden="true"><g stroke="#FFB020" stroke-width="7" stroke-linecap="round"><line x1="50" y1="4" x2="50" y2="16"/><line x1="50" y1="84" x2="50" y2="96"/><line x1="4" y1="50" x2="16" y2="50"/><line x1="84" y1="50" x2="96" y2="50"/><line x1="17" y1="17" x2="25" y2="25"/><line x1="75" y1="75" x2="83" y2="83"/><line x1="83" y1="17" x2="75" y2="25"/><line x1="17" y1="83" x2="25" y2="75"/></g><circle cx="50" cy="50" r="27" fill="#FFC93C"/><circle cx="41" cy="46" r="3.5" fill="#1F2A44"/><circle cx="59" cy="46" r="3.5" fill="#1F2A44"/><path d="M40 57 Q50 66 60 57" stroke="#1F2A44" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+    <button class="round hold" data-hold="parent" aria-label="Khu vực ba mẹ, giữ 3 giây để mở">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8090AD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+      <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/></svg>
+    </button>
+  </div>
+  <div class="grid" id="homeGrid"></div>
+  <div class="timebar" role="img" aria-label="Thời gian chơi còn lại"><i id="timeFill" style="width:100%"></i></div>
+</section>
+
+<!-- MÀN HÌNH TRÒ CHƠI (dùng chung) -->
+<section class="screen" id="game" aria-label="Trò chơi">
+  <div class="bar">
+    <button class="round" id="homeBtn" aria-label="Về màn hình chính"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4A5878" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+    <button class="round" id="repeatBtn" aria-label="Nghe lại" style="width:72px;height:72px;border-radius:36px;background:#FFC93C;box-shadow:0 5px 0 #E9A800"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F2A44" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
+    <span id="gameIcon" style="width:56px;height:56px;display:flex;align-items:center;justify-content:center"></span>
+  </div>
+  <div id="gameBody" style="flex:1;display:flex;flex-direction:column;gap:14px;min-height:0"></div>
+</section>
+
+<!-- HẾT GIỜ -->
+<section class="screen" id="timeup" aria-label="Hết giờ chơi">
+  <svg width="280" height="280" viewBox="0 0 100 100" role="img" aria-label="Hết giờ chơi, giỏi lắm"><g stroke="#FFB020" stroke-width="5" stroke-linecap="round"><line x1="50" y1="3" x2="50" y2="14"/><line x1="50" y1="86" x2="50" y2="97"/><line x1="3" y1="50" x2="14" y2="50"/><line x1="86" y1="50" x2="97" y2="50"/><line x1="17" y1="17" x2="25" y2="25"/><line x1="75" y1="75" x2="83" y2="83"/><line x1="83" y1="17" x2="75" y2="25"/><line x1="17" y1="83" x2="25" y2="75"/></g><circle cx="50" cy="50" r="28" fill="#FFC93C"/><path d="M36 46 Q41 41 46 46" stroke="#1F2A44" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M54 46 Q59 41 64 46" stroke="#1F2A44" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="35" cy="56" r="4" fill="#FF9A7A"/><circle cx="65" cy="56" r="4" fill="#FF9A7A"/><path d="M41 58 Q50 67 59 58" stroke="#1F2A44" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+  <button class="round hold" data-hold="parent" aria-label="Khu vực ba mẹ, giữ 3 giây để mở" style="margin-top:28px">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8090AD" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+    <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/></svg>
+  </button>
+  <p class="hint">Ba mẹ: giữ nút bánh răng 3 giây để chơi thêm</p>
+</section>
+
+<!-- KHU VỰC BA MẸ -->
+<section class="screen" id="parent" aria-label="Khu vực ba mẹ">
+  <div class="bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="round" id="parentBack" aria-label="Quay lại game"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A5878" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <h1>Khu vực ba mẹ</h1>
+    </div>
+    <span id="todayMin" style="font-weight:600;color:var(--muted);font-size:14px;white-space:nowrap"></span>
+  </div>
+
+  <div class="card">
+    <h2>Hẹn giờ mỗi lần chơi</h2>
+    <div class="seg" id="segMin"></div>
+    <p class="note" id="remainNote"></p>
+    <button class="btn primary" id="resetTimer" style="width:100%;margin-top:8px">Bắt đầu lại giờ chơi</button>
+  </div>
+
+  <div class="card">
+    <h2>Giọng đọc</h2>
+    <div class="seg" id="segRate"></div>
+    <p class="note" id="voiceNote"></p>
+    <button class="btn" id="testVoice" style="width:100%;margin-top:8px">Nghe thử</button>
+    <p class="status" id="soundStatus" role="status"></p>
+    <div class="field"><label for="kidName">Tên gọi của bé</label><input id="kidName" maxlength="20" autocomplete="off"></div>
+  </div>
+
+  <div class="card">
+    <h2>Trò chơi đang bật</h2>
+    <div class="checks" id="gameChecks"></div>
+  </div>
+
+  <div class="card">
+    <h2>Giọng ba mẹ</h2>
+    <p class="note" style="margin-top:0" id="voiceHelp"></p>
+    <div id="voiceList" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <h2>Thêm con vật hoặc đồ vật mới</h2>
+    <form id="addForm">
+      <div class="field"><label for="addKind">Loại</label><select id="addKind"><option value="animals">Con vật</option><option value="objects">Đồ vật</option></select></div>
+      <div class="field"><label for="addName">Tên gọi (ví dụ: Con mèo Mướp)</label><input id="addName" required maxlength="30" autocomplete="off"></div>
+      <div class="field" id="addSoundWrap"><label for="addSound">Tiếng kêu (không bắt buộc)</label><input id="addSound" maxlength="30" autocomplete="off" placeholder="Meo meo!"></div>
+      <div class="field"><label for="addPhoto">Ảnh (chụp hoặc chọn từ thư viện)</label><input id="addPhoto" type="file" accept="image/*" required></div>
+      <div class="field"><span>Giọng ba mẹ (không bắt buộc)</span>
+        <button class="btn" type="button" id="addRecBtn" style="width:100%">Ghi âm giọng ba mẹ</button>
+        <span class="note" id="addRecNote" style="margin:0"></span>
+        <label for="addAudio" class="note" style="margin:4px 0 0">Hoặc chọn file ghi âm có sẵn:</label><input id="addAudio" type="file" accept="audio/*"></div>
+      <button class="btn primary" type="submit" style="width:100%;margin-top:12px">Thêm vào game</button>
+      <p class="note" id="addNote" role="status"></p>
+    </form>
+  </div>
+
+  <div class="card" style="margin-bottom:24px">
+    <h2>Mục đã thêm</h2>
+    <div id="customList"></div>
+    <p class="note" id="storeNote"></p>
+  </div>
+</section>
+
+<div class="rec" id="rec" hidden role="dialog" aria-modal="true" aria-labelledby="recTitle">
+  <div class="rec-card">
+    <h2 id="recTitle" style="margin:0;font-size:20px"></h2>
+    <p class="note" style="margin:0">Bấm nút đỏ rồi đọc tên thật rõ. Tối đa 5 giây.</p>
+    <button class="recbtn" id="recBtn" type="button" aria-label="Bắt đầu ghi âm"></button>
+    <div id="recTime" style="font-weight:700;font-size:18px" aria-live="polite">0 / 5 giây</div>
+    <div class="rec-acts">
+      <button class="btn" type="button" id="recPlay" disabled>Nghe lại</button>
+      <button class="btn primary" type="button" id="recSave" disabled>Lưu</button>
+    </div>
+    <button class="btn" type="button" id="recCancel" style="width:100%">Hủy</button>
+    <p class="note bad" id="recNote" role="status" style="margin:0"></p>
+  </div>
+</div>
+
+<div class="confetti" id="confetti" aria-hidden="true"></div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+/* ---------- HÌNH VẼ ---------- */
+const SPK = '<span class="spk" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></span>';
+const A = {
+  cho:'<svg viewBox="0 0 120 100"><path d="M92 50 Q108 40 104 26" stroke="#C98B5E" stroke-width="7" fill="none" stroke-linecap="round"/><g fill="#B07548"><rect x="44" y="62" width="8" height="24" rx="4"/><rect x="56" y="62" width="8" height="24" rx="4"/><rect x="76" y="62" width="8" height="24" rx="4"/><rect x="88" y="62" width="8" height="24" rx="4"/></g><ellipse cx="68" cy="56" rx="30" ry="16" fill="#C98B5E"/><ellipse cx="72" cy="60" rx="14" ry="7" fill="#E0AE86"/><circle cx="36" cy="40" r="17" fill="#C98B5E"/><ellipse cx="22" cy="47" rx="11" ry="8" fill="#F3D9C2"/><circle cx="14" cy="44" r="4" fill="#1F2A44"/><circle cx="32" cy="35" r="3.5" fill="#1F2A44"/><ellipse cx="46" cy="38" rx="7" ry="13" fill="#8B5A3C" transform="rotate(18 46 38)"/></svg>',
+  meo:'<svg viewBox="0 0 120 100"><path d="M92 58 Q114 50 106 24" stroke="#FFB25E" stroke-width="8" fill="none" stroke-linecap="round"/><g fill="#F59E42"><rect x="46" y="64" width="8" height="22" rx="4"/><rect x="58" y="64" width="8" height="22" rx="4"/><rect x="78" y="64" width="8" height="22" rx="4"/><rect x="88" y="64" width="8" height="22" rx="4"/></g><ellipse cx="70" cy="60" rx="28" ry="15" fill="#FFB25E"/><path d="M60 50 L64 66 M72 48 L74 66 M84 50 L84 64" stroke="#F59E42" stroke-width="3" stroke-linecap="round"/><path d="M22 34 L24 16 L36 28 Z" fill="#F59E42"/><path d="M40 28 L50 16 L52 34 Z" fill="#F59E42"/><circle cx="37" cy="42" r="17" fill="#FFB25E"/><circle cx="31" cy="40" r="3.5" fill="#1F2A44"/><circle cx="43" cy="40" r="3.5" fill="#1F2A44"/><path d="M34 47 L40 47 L37 51 Z" fill="#E8667A"/><g stroke="#8A5A2B" stroke-width="1.8" stroke-linecap="round"><line x1="14" y1="46" x2="28" y2="49"/><line x1="14" y1="53" x2="28" y2="52"/><line x1="60" y1="46" x2="46" y2="49"/><line x1="60" y1="53" x2="46" y2="52"/></g></svg>',
+  ga:'<svg viewBox="0 0 120 100"><g stroke="#FFB020" stroke-width="4" stroke-linecap="round"><line x1="56" y1="74" x2="56" y2="90"/><line x1="70" y1="74" x2="70" y2="90"/><line x1="50" y1="90" x2="60" y2="90"/><line x1="64" y1="90" x2="74" y2="90"/></g><path d="M84 46 Q104 22 106 50 Q100 40 92 60 Z" fill="#E9D7BF"/><ellipse cx="64" cy="56" rx="28" ry="22" fill="#FFF8EE" stroke="#EADBC6" stroke-width="3"/><path d="M54 54 Q68 44 80 58 Q66 68 54 54 Z" fill="#EADBC6"/><circle cx="38" cy="34" r="14" fill="#FFF8EE" stroke="#EADBC6" stroke-width="3"/><path d="M28 24 Q32 12 37 21 Q42 11 47 23 Z" fill="#FF5A5F"/><path d="M25 33 L14 37 L25 41 Z" fill="#FFB020"/><ellipse cx="28" cy="46" rx="3.5" ry="5.5" fill="#FF5A5F"/><circle cx="35" cy="31" r="3.2" fill="#1F2A44"/></svg>',
+  vit:'<svg viewBox="0 0 120 100"><g stroke="#FF8A3D" stroke-width="4" stroke-linecap="round"><line x1="58" y1="76" x2="58" y2="86"/><line x1="74" y1="76" x2="74" y2="86"/></g><ellipse cx="56" cy="88" rx="8" ry="3.5" fill="#FF8A3D"/><ellipse cx="72" cy="88" rx="8" ry="3.5" fill="#FF8A3D"/><path d="M92 56 L108 44 L102 64 Z" fill="#FFD43B"/><ellipse cx="66" cy="62" rx="32" ry="18" fill="#FFD43B"/><path d="M58 58 Q74 48 88 62 Q72 72 58 58 Z" fill="#F5C211"/><ellipse cx="40" cy="50" rx="10" ry="15" fill="#FFD43B"/><circle cx="36" cy="34" r="15" fill="#FFD43B"/><ellipse cx="20" cy="38" rx="11" ry="5.5" fill="#FF8A3D"/><circle cx="34" cy="30" r="3.5" fill="#1F2A44"/></svg>',
+  bo:'<svg viewBox="0 0 120 100"><path d="M100 46 Q112 58 106 72" stroke="#BDBDBD" stroke-width="4" fill="none" stroke-linecap="round"/><g fill="#fff" stroke="#CFCFCF" stroke-width="2"><rect x="46" y="62" width="9" height="24" rx="3"/><rect x="58" y="62" width="9" height="24" rx="3"/><rect x="80" y="62" width="9" height="24" rx="3"/><rect x="91" y="62" width="9" height="24" rx="3"/></g><g fill="#6B6B6B"><rect x="46" y="82" width="9" height="5" rx="2"/><rect x="58" y="82" width="9" height="5" rx="2"/><rect x="80" y="82" width="9" height="5" rx="2"/><rect x="91" y="82" width="9" height="5" rx="2"/></g><rect x="40" y="38" width="62" height="32" rx="15" fill="#fff" stroke="#CFCFCF" stroke-width="2"/><ellipse cx="60" cy="50" rx="9" ry="7" fill="#2B2B2B"/><ellipse cx="86" cy="58" rx="8" ry="6" fill="#2B2B2B"/><ellipse cx="78" cy="68" rx="6" ry="3" fill="#FFB3C1"/><path d="M22 30 Q16 18 24 16" stroke="#E7D3B5" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M40 30 Q46 18 38 16" stroke="#E7D3B5" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="44" cy="34" rx="8" ry="4.5" fill="#fff" stroke="#CFCFCF" stroke-width="2"/><ellipse cx="31" cy="44" rx="15" ry="16" fill="#fff" stroke="#CFCFCF" stroke-width="2"/><ellipse cx="29" cy="56" rx="13" ry="8" fill="#FFB3C1"/><circle cx="24" cy="56" r="2.2" fill="#C2566A"/><circle cx="34" cy="56" r="2.2" fill="#C2566A"/><circle cx="30" cy="40" r="3.5" fill="#1F2A44"/></svg>',
+  heo:'<svg viewBox="0 0 120 100"><path d="M96 52 q10 -4 6 -10 q-5 -4 -7 3" stroke="#F28BA8" stroke-width="3.5" fill="none" stroke-linecap="round"/><g fill="#F28BA8"><rect x="44" y="68" width="10" height="18" rx="4"/><rect x="58" y="68" width="10" height="18" rx="4"/><rect x="76" y="68" width="10" height="18" rx="4"/><rect x="88" y="68" width="10" height="18" rx="4"/></g><ellipse cx="68" cy="58" rx="32" ry="20" fill="#FFB6C9"/><circle cx="36" cy="48" r="17" fill="#FFB6C9"/><path d="M38 32 L50 24 L48 42 Z" fill="#F28BA8"/><ellipse cx="21" cy="52" rx="8" ry="9" fill="#F28BA8"/><ellipse cx="18.5" cy="52" rx="1.8" ry="3" fill="#B94A6B"/><ellipse cx="23.5" cy="52" rx="1.8" ry="3" fill="#B94A6B"/><circle cx="34" cy="43" r="3.5" fill="#1F2A44"/></svg>',
+  ca:'<svg viewBox="0 0 120 100"><path d="M84 50 L110 28 L104 50 L110 72 Z" fill="#2F7FE0"/><path d="M44 28 Q58 10 72 28 Z" fill="#2F7FE0"/><path d="M52 72 Q60 86 68 72 Z" fill="#2F7FE0"/><ellipse cx="54" cy="50" rx="36" ry="24" fill="#4EA1FF"/><path d="M58 40 Q64 50 58 60 M68 40 Q74 50 68 60" stroke="#2F7FE0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M42 52 Q48 58 42 64 Q36 58 42 52 Z" fill="#2F7FE0"/><circle cx="32" cy="44" r="5" fill="#fff"/><circle cx="31" cy="44" r="3" fill="#1F2A44"/><path d="M20 56 Q24 59 28 56" stroke="#1F2A44" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="12" cy="36" r="3" fill="none" stroke="#9CCBFF" stroke-width="2"/><circle cx="8" cy="26" r="2" fill="none" stroke="#9CCBFF" stroke-width="2"/></svg>',
+  chim:'<svg viewBox="0 0 120 100"><line x1="20" y1="86" x2="110" y2="86" stroke="#8B5A3C" stroke-width="6" stroke-linecap="round"/><ellipse cx="96" cy="80" rx="8" ry="4" fill="#4CC38A" transform="rotate(-20 96 80)"/><g stroke="#FFB020" stroke-width="3" stroke-linecap="round"><line x1="54" y1="68" x2="54" y2="84"/><line x1="64" y1="68" x2="64" y2="84"/></g><path d="M80 48 L106 38 L100 58 Z" fill="#4CAF63"/><ellipse cx="60" cy="52" rx="27" ry="19" fill="#7BD389"/><path d="M50 50 Q70 38 86 56 Q68 68 50 50 Z" fill="#4CAF63"/><circle cx="36" cy="38" r="14" fill="#7BD389"/><path d="M23 37 L10 41 L23 45 Z" fill="#FFB020"/><circle cx="33" cy="34" r="3.2" fill="#1F2A44"/></svg>'
+};
+const O = {
+  ly:'<svg viewBox="0 0 100 100"><path d="M28 30 L72 30 L66 86 Q65 90 61 90 L39 90 Q35 90 34 86 Z" fill="#7CC4FF"/><path d="M31 50 L69 50 L66 86 Q65 90 61 90 L39 90 Q35 90 34 86 Z" fill="#3B82F6"/><path d="M72 42 Q90 42 88 58 Q86 72 68 70" stroke="#7CC4FF" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="24" y="24" width="52" height="9" rx="4.5" fill="#5AAFF5"/></svg>',
+  muong:'<svg viewBox="0 0 100 100"><ellipse cx="50" cy="28" rx="17" ry="21" fill="#C9D3E0"/><ellipse cx="46" cy="24" rx="6" ry="9" fill="#EEF2F8"/><rect x="45" y="44" width="10" height="48" rx="5" fill="#AAB6C8"/></svg>',
+  giay:'<svg viewBox="0 0 100 100"><path d="M12 72 Q12 48 32 46 L50 44 Q58 60 74 62 Q92 64 92 76 L92 80 L12 80 Z" fill="#FF5A5F"/><rect x="10" y="78" width="84" height="9" rx="4.5" fill="#1F2A44"/><g stroke="#fff" stroke-width="3" stroke-linecap="round"><line x1="40" y1="52" x2="50" y2="58"/><line x1="44" y1="48" x2="56" y2="56"/></g><circle cx="24" cy="62" r="5" fill="#fff"/></svg>',
+  ao:'<svg viewBox="0 0 100 100"><path d="M30 18 L42 12 Q50 22 58 12 L70 18 L90 36 L77 48 L70 42 L70 88 L30 88 L30 42 L23 48 L10 36 Z" fill="#4CC38A"/><circle cx="50" cy="56" r="9" fill="#FFC93C"/></svg>',
+  ghe:'<svg viewBox="0 0 100 100"><rect x="24" y="12" width="10" height="52" rx="4" fill="#B07548"/><rect x="24" y="52" width="56" height="11" rx="4" fill="#C98B5E"/><rect x="26" y="60" width="8" height="32" rx="3" fill="#8B5A3C"/><rect x="70" y="60" width="8" height="32" rx="3" fill="#8B5A3C"/><rect x="24" y="22" width="10" height="6" fill="#8B5A3C"/></svg>',
+  den:'<svg viewBox="0 0 100 100"><path d="M30 18 L70 18 L82 50 L18 50 Z" fill="#FFC93C"/><rect x="46" y="50" width="8" height="34" fill="#8090AD"/><ellipse cx="50" cy="88" rx="22" ry="6" fill="#4A5878"/><path d="M38 56 Q50 64 62 56" stroke="#FFE39A" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'
+};
+const SH = {
+  tron:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#FF5A5F"/></svg>',
+  vuong:'<svg viewBox="0 0 100 100"><rect x="14" y="14" width="72" height="72" rx="8" fill="#2F6FDB"/></svg>',
+  tamgiac:'<svg viewBox="0 0 100 100"><path d="M50 12 L90 84 L10 84 Z" fill="#FFB020" stroke="#FFB020" stroke-width="6" stroke-linejoin="round"/></svg>',
+  chunhat:'<svg viewBox="0 0 100 100"><rect x="8" y="28" width="84" height="44" rx="8" fill="#4CC38A"/></svg>',
+  sao:'<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z" fill="#8B5CF6"/></svg>',
+  tim:'<svg viewBox="0 0 100 100"><path d="M50 86 C20 64 8 46 14 30 C20 14 42 12 50 30 C58 12 80 14 86 30 C92 46 80 64 50 86 Z" fill="#F2558B"/></svg>'
+};
+const COUNT_ICONS = {
+  tao:'<svg viewBox="0 0 100 100"><path d="M50 30 Q52 14 64 10" stroke="#6B4423" stroke-width="5" fill="none" stroke-linecap="round"/><ellipse cx="62" cy="20" rx="11" ry="6" fill="#4CC38A" transform="rotate(-25 62 20)"/><path d="M50 32 C30 20 10 36 16 62 C22 86 40 92 50 86 C60 92 78 86 84 62 C90 36 70 20 50 32 Z" fill="#FF5A5F"/><ellipse cx="34" cy="50" rx="6" ry="10" fill="#FF9A9D"/></svg>',
+  bong:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="#2F6FDB"/><path d="M12 50 Q50 30 88 50" stroke="#FFC93C" stroke-width="8" fill="none"/><path d="M12 50 Q50 70 88 50" stroke="#fff" stroke-width="8" fill="none"/><ellipse cx="36" cy="32" rx="8" ry="5" fill="#7FA8F0"/></svg>',
+  sao:SH.sao.replace('#8B5CF6','#FFC93C')
+};
+const STAR = SH.sao.replace('#8B5CF6','#FFC93C').replace('<svg ','<svg width="56" height="56" aria-hidden="true" ');
+const KID = '<svg viewBox="0 0 200 300" role="img" aria-label="Hình em bé">'+
+ '<g class="part" data-part="chan"><rect x="70" y="214" width="24" height="56" rx="10" fill="#FFD8B8"/><rect x="106" y="214" width="24" height="56" rx="10" fill="#FFD8B8"/><ellipse cx="78" cy="276" rx="20" ry="11" fill="#2F6FDB"/><ellipse cx="122" cy="276" rx="20" ry="11" fill="#2F6FDB"/></g>'+
+ '<g class="part" data-part="tay"><rect x="30" y="148" width="22" height="64" rx="11" fill="#FF7A59" transform="rotate(18 41 148)"/><rect x="148" y="148" width="22" height="64" rx="11" fill="#FF7A59" transform="rotate(-18 159 148)"/><circle cx="26" cy="212" r="14" fill="#FFD8B8"/><circle cx="174" cy="212" r="14" fill="#FFD8B8"/></g>'+
+ '<g class="part" data-part="bung"><rect x="56" y="138" width="88" height="86" rx="26" fill="#FF7A59"/><circle cx="100" cy="186" r="8" fill="#FFC93C"/></g>'+
+ '<g class="part" data-part="tai"><circle cx="46" cy="88" r="13" fill="#FFC79E"/><circle cx="154" cy="88" r="13" fill="#FFC79E"/></g>'+
+ '<circle cx="100" cy="86" r="54" fill="#FFD8B8"/><circle cx="72" cy="104" r="9" fill="#FFAFA0"/><circle cx="128" cy="104" r="9" fill="#FFAFA0"/>'+
+ '<g class="part" data-part="toc"><path d="M46 78 Q44 28 100 26 Q156 28 154 78 Q140 52 116 48 Q104 62 82 56 Q62 56 46 78 Z" fill="#3A2A20"/><circle cx="148" cy="44" r="12" fill="#F2558B"/></g>'+
+ '<g class="part" data-part="mat"><circle cx="80" cy="84" r="16" fill="transparent"/><circle cx="120" cy="84" r="16" fill="transparent"/><circle cx="80" cy="84" r="7" fill="#1F2A44"/><circle cx="120" cy="84" r="7" fill="#1F2A44"/><circle cx="82" cy="82" r="2" fill="#fff"/><circle cx="122" cy="82" r="2" fill="#fff"/></g>'+
+ '<g class="part" data-part="mui"><circle cx="100" cy="100" r="11" fill="transparent"/><ellipse cx="100" cy="100" rx="6" ry="5" fill="#F4A98A"/></g>'+
+ '<g class="part" data-part="mieng"><rect x="82" y="110" width="36" height="22" fill="transparent"/><path d="M86 116 Q100 130 114 116" stroke="#C2410C" stroke-width="5" fill="none" stroke-linecap="round"/></g></svg>';
+const ICONS = {
+  animals:A.cho, colors:'<svg viewBox="0 0 100 100"><circle cx="32" cy="34" r="17" fill="#FF5A5F"/><circle cx="68" cy="34" r="17" fill="#3B82F6"/><circle cx="32" cy="70" r="17" fill="#4CC38A"/><circle cx="68" cy="70" r="17" fill="#FFB020"/></svg>',
+  count:COUNT_ICONS.tao, shapes:'<svg viewBox="0 0 100 100"><circle cx="30" cy="32" r="18" fill="#8B5CF6"/><rect x="56" y="14" width="34" height="34" rx="6" fill="#3B82F6"/><path d="M30 56 L50 90 L10 90 Z" fill="#FFB020" stroke="#FFB020" stroke-width="4" stroke-linejoin="round"/><path d="M73 56 L78 68 L91 69 L81 77 L84 90 L73 83 L62 90 L65 77 L55 69 L68 68 Z" fill="#FF5A5F"/></svg>',
+  body:'<svg viewBox="0 0 100 100"><path d="M20 42 Q20 12 50 12 Q80 12 80 42 Q70 26 50 26 Q30 26 20 42 Z" fill="#3A2A20"/><circle cx="50" cy="52" r="30" fill="#FFD8B8"/><circle cx="20" cy="54" r="6" fill="#FFC79E"/><circle cx="80" cy="54" r="6" fill="#FFC79E"/><circle cx="39" cy="50" r="4" fill="#1F2A44"/><circle cx="61" cy="50" r="4" fill="#1F2A44"/><circle cx="33" cy="62" r="5" fill="#FFAFA0"/><circle cx="67" cy="62" r="5" fill="#FFAFA0"/><path d="M42 66 Q50 73 58 66" stroke="#C2410C" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>',
+  objects:O.ly
+};
+
+/* ---------- DỮ LIỆU ---------- */
+const GAMES = [
+  {id:'animals', title:'Con gì đây?', bg:'#FFE3D3', sh:'#F5C2A6', screen:'#FFF4EC'},
+  {id:'colors', title:'Màu sắc', bg:'#FFF1C7', sh:'#F2D98C', screen:'#FFFAEB'},
+  {id:'count', title:'Đếm số', bg:'#DDF5E7', sh:'#B3E3C7', screen:'#ECFAF2'},
+  {id:'shapes', title:'Hình khối', bg:'#E9E3FF', sh:'#CFC4F5', screen:'#F4F1FF'},
+  {id:'body', title:'Cơ thể bé', bg:'#D9EEFF', sh:'#B0D6F7', screen:'#EDF7FF'},
+  {id:'objects', title:'Đồ vật', bg:'#FFE0EC', sh:'#F5BCD2', screen:'#FFF1F6'}
+];
+const ANIMALS = [
+  {id:'cho',name:'Con chó',sound:'Gâu gâu!'},{id:'meo',name:'Con mèo',sound:'Meo meo!'},
+  {id:'ga',name:'Con gà',sound:'Ò ó o!'},{id:'vit',name:'Con vịt',sound:'Cạp cạp!'},
+  {id:'bo',name:'Con bò',sound:'Ụm bò!'},{id:'heo',name:'Con heo',sound:'Ụt ịt!'},
+  {id:'ca',name:'Con cá',sound:'Cá bơi tung tăng.'},{id:'chim',name:'Con chim',sound:'Chíp chíp!'}
+];
+const OBJECTS = [
+  {id:'ly',name:'Cái ly'},{id:'muong',name:'Cái muỗng'},{id:'giay',name:'Đôi giày'},
+  {id:'ao',name:'Cái áo'},{id:'ghe',name:'Cái ghế'},{id:'den',name:'Cái đèn'}
+];
+const COLORS = [
+  {id:'do',name:'Màu đỏ',hex:'#E5484D'},{id:'vang',name:'Màu vàng',hex:'#F2B600'},
+  {id:'xanhduong',name:'Màu xanh dương',hex:'#2F6FDB'},{id:'xanhla',name:'Màu xanh lá',hex:'#2E9E62'},
+  {id:'cam',name:'Màu cam',hex:'#F2711C'},{id:'tim',name:'Màu tím',hex:'#7C4DDB'}
+];
+const SHAPES = [
+  {id:'tron',name:'Hình tròn'},{id:'vuong',name:'Hình vuông'},{id:'tamgiac',name:'Hình tam giác'},
+  {id:'chunhat',name:'Hình chữ nhật'},{id:'sao',name:'Ngôi sao'},{id:'tim',name:'Trái tim'}
+];
+const PARTS = {mat:'Đôi mắt',mui:'Cái mũi',mieng:'Cái miệng',tai:'Cái tai',toc:'Mái tóc',tay:'Bàn tay',chan:'Bàn chân',bung:'Cái bụng'};
+const NUMS = ['Không','Một','Hai','Ba','Bốn','Năm'];
+const COUNT_KINDS = [{id:'tao',name:'quả táo'},{id:'bong',name:'quả bóng'},{id:'sao',name:'ngôi sao'}];
+
+/* ---------- LƯU TRỮ ---------- */
+const DEF = {minutes:10, rate:'slow', name:'Sam', enabled:{animals:true,colors:true,count:true,shapes:true,body:true,objects:true}};
+let S = JSON.parse(JSON.stringify(DEF));
+try { const raw = localStorage.getItem('ccs-settings'); if (raw) { const p = JSON.parse(raw); S = Object.assign(S, p); S.enabled = Object.assign({}, DEF.enabled, p.enabled || {}); } } catch (e) {}
+const saveS = () => { try { localStorage.setItem('ccs-settings', JSON.stringify(S)); } catch (e) {} };
+const todayKey = () => 'ccs-day-' + new Date().toISOString().slice(0, 10);
+let todaySec = 0; try { todaySec = +localStorage.getItem(todayKey()) || 0; } catch (e) {}
+
+let db = null, dbOk = false;
+const mem = {media:new Map(), items:[]};
+const openDB = () => new Promise((res) => {
+  try {
+    const r = indexedDB.open('choi-cung-sam', 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('media'); d.createObjectStore('items', {keyPath:'id'}); };
+    r.onsuccess = () => { db = r.result; dbOk = true; res(); };
+    r.onerror = () => res();
+  } catch (e) { res(); }
+});
+const tx = (store, mode, fn) => new Promise((res) => {
+  if (!dbOk) return res(fn(null));
+  try { const t = db.transaction(store, mode); const st = t.objectStore(store); const out = fn(st); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => res(null); } catch (e) { res(null); }
+});
+const putMedia = async (k, blob) => { if (!dbOk) { mem.media.set(k, blob); return; } await tx('media', 'readwrite', (st) => st.put(blob, k)); };
+const delMedia = async (k) => { if (!dbOk) { mem.media.delete(k); return; } await tx('media', 'readwrite', (st) => st.delete(k)); };
+const getMedia = (k) => new Promise((res) => {
+  if (!dbOk) return res(mem.media.get(k) || null);
+  try { const r = db.transaction('media').objectStore('media').get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); }
+});
+const allItems = () => new Promise((res) => {
+  if (!dbOk) return res(mem.items.slice());
+  try { const r = db.transaction('items').objectStore('items').getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); }
+});
+const putItem = async (it) => { if (!dbOk) { mem.items = mem.items.filter((x) => x.id !== it.id).concat(it); return; } await tx('items', 'readwrite', (st) => st.put(it)); };
+const delItem = async (id) => { if (!dbOk) { mem.items = mem.items.filter((x) => x.id !== id); return; } await tx('items', 'readwrite', (st) => st.delete(id)); };
+
+let custom = [];          // mục ba mẹ thêm
+const photoUrls = {};     // id -> blob url
+const voiceKeys = new Set();
+const loadCustom = async () => {
+  custom = await allItems();
+  for (const it of custom) if (!photoUrls[it.id]) { const b = await getMedia('photo:' + it.id); if (b) photoUrls[it.id] = URL.createObjectURL(b); }
+};
+const loadVoiceKeys = async () => {
+  voiceKeys.clear();
+  const ids = ANIMALS.map((a) => a.id).concat(OBJECTS.map((o) => o.id), custom.map((c) => c.id));
+  for (const id of ids) if (await getMedia('voice:' + id)) voiceKeys.add(id);
+};
+
+/* ---------- GIỌNG ĐỌC ---------- */
+const synth = window.speechSynthesis;
+let viVoice = null;
+const pickVoice = () => {
+  try { const vs = synth ? synth.getVoices() : []; viVoice = vs.find((v) => /^vi/i.test(v.lang)) || null; } catch (e) { viVoice = null; }
+  renderVoiceNote();
+};
+let player = null;
+let unlocked = false;
+const unlock = () => {
+  if (unlocked || !synth) return; unlocked = true;
+  try { synth.resume(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } catch (e) {}
+};
+document.addEventListener('pointerdown', unlock, true);
+document.addEventListener('touchend', unlock, true);
+const stopAll = () => {
+  let busy = false;
+  try { busy = !!(synth && (synth.speaking || synth.pending)); if (busy) synth.cancel(); } catch (e) {}
+  if (player) { try { player.pause(); } catch (e) {} player = null; }
+  return busy;
+};
+const say = (text, onstart) => {
+  if (!synth || !text) return;
+  try {
+    synth.resume();
+    const u = new SpeechSynthesisUtterance(text);
+    if (viVoice) { u.voice = viVoice; u.lang = viVoice.lang; } else { u.lang = 'vi-VN'; }
+    u.rate = S.rate === 'slow' ? 0.8 : 1; u.pitch = 1.1;
+    if (onstart) u.onstart = onstart;
+    synth.speak(u);
+  } catch (e) {}
+};
+const speak = (text, onstart) => { if (stopAll()) setTimeout(() => say(text, onstart), 140); else say(text, onstart); };
+const speakItem = async (id, text) => {
+  const busy = stopAll();
+  if (voiceKeys.has(id)) {
+    const b = await getMedia('voice:' + id);
+    if (b) { try { player = new Audio(URL.createObjectURL(b)); await player.play(); return; } catch (e) {} }
+  }
+  if (busy) setTimeout(() => say(text), 140); else say(text);
+};
+
+/* ---------- GHI ÂM ---------- */
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const canRec = !inFrame && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const MIC = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const STOP = '<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fff"/></svg>';
+const R = {target:null, blob:null, mr:null, stream:null, timer:null, sec:0, chunks:[]};
+let pendingAudio = null;
+const recUI = (state) => {
+  const b = $('recBtn');
+  b.innerHTML = state === 'rec' ? STOP : MIC;
+  b.classList.toggle('on', state === 'rec');
+  b.setAttribute('aria-label', state === 'rec' ? 'Dừng ghi âm' : (state === 'done' ? 'Ghi lại' : 'Bắt đầu ghi âm'));
+  $('recPlay').disabled = $('recSave').disabled = state !== 'done';
+};
+const openRec = (target, name) => {
+  stopAll();
+  Object.assign(R, {target, blob:null, sec:0});
+  $('recTitle').textContent = 'Ghi âm: ' + name;
+  $('recTime').textContent = '0 / 5 giây'; $('recNote').textContent = '';
+  recUI('idle'); $('rec').hidden = false; $('recBtn').focus();
+};
+const closeRec = () => { stopRec(true); $('rec').hidden = true; };
+const stopRec = (discard) => {
+  clearInterval(R.timer);
+  if (R.mr && R.mr.state !== 'inactive') { R.discard = !!discard; try { R.mr.stop(); } catch (e) {} }
+  if (R.stream) { for (const t of R.stream.getTracks()) t.stop(); R.stream = null; }
+};
+const startRec = async () => {
+  $('recNote').textContent = '';
+  try {
+    R.stream = await navigator.mediaDevices.getUserMedia({audio:true});
+  } catch (e) {
+    $('recNote').textContent = 'Không dùng được micro. Hãy cho phép micro trong Cài đặt › Safari › Micrô, hoặc dùng cách chọn file.';
+    return;
+  }
+  const types = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+  const mime = types.find((t) => { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } });
+  try { R.mr = mime ? new MediaRecorder(R.stream, {mimeType:mime}) : new MediaRecorder(R.stream); }
+  catch (e) { $('recNote').textContent = 'Máy này không ghi âm được trong trình duyệt.'; stopRec(true); return; }
+  R.chunks = []; R.discard = false;
+  R.mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) R.chunks.push(ev.data); };
+  R.mr.onstop = () => {
+    if (R.discard) return;
+    R.blob = new Blob(R.chunks, {type:R.mr.mimeType || mime || 'audio/mp4'});
+    recUI('done');
+  };
+  R.mr.start(); R.sec = 0; recUI('rec');
+  R.timer = setInterval(() => { R.sec++; $('recTime').textContent = R.sec + ' / 5 giây'; if (R.sec >= 5) stopRec(false); }, 1000);
+};
+$('recBtn').addEventListener('click', () => { if (R.mr && R.mr.state === 'recording') stopRec(false); else startRec(); });
+$('recPlay').addEventListener('click', async () => { if (!R.blob) return; stopAll(); try { player = new Audio(URL.createObjectURL(R.blob)); await player.play(); } catch (e) { $('recNote').textContent = 'Không phát lại được. Kiểm tra nút tắt tiếng của máy.'; } });
+$('recCancel').addEventListener('click', closeRec);
+$('recSave').addEventListener('click', async () => {
+  if (!R.blob) return;
+  if (R.target === '__new') { pendingAudio = R.blob; $('addRecNote').textContent = 'Đã ghi âm xong, sẽ lưu khi bấm "Thêm vào game".'; }
+  else { await putMedia('voice:' + R.target, R.blob); }
+  $('rec').hidden = true;
+  if (R.target !== '__new') renderParent();
+});
+
+/* ---------- HẸN GIỜ ---------- */
+let remain = S.minutes * 60;
+let current = 'home';
+const tick = () => {
+  if (document.hidden || current === 'parent' || current === 'timeup') return;
+  remain = Math.max(0, remain - 1);
+  todaySec++; if (todaySec % 10 === 0) { try { localStorage.setItem(todayKey(), todaySec); } catch (e) {} }
+  $('timeFill').style.width = (100 * remain / (S.minutes * 60)) + '%';
+  if (remain === 0) { show('timeup'); speak(S.name + ' giỏi lắm! Mình cho mắt nghỉ một chút, rồi đi chơi với ba mẹ nhé!'); }
+};
+const ticker = setInterval(tick, 1000);
+
+/* ---------- ĐIỀU HƯỚNG ---------- */
+const show = (id) => {
+  current = id === 'game' ? 'game' : id;
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+  if (id === 'parent') renderParent();
+  if (id === 'home') renderHome();
+};
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const renderHome = () => {
+  $('homeGrid').innerHTML = GAMES.filter((g) => S.enabled[g.id]).map((g) =>
+    `<button class="tile" data-game="${g.id}" aria-label="${g.title}" style="background:${g.bg};box-shadow:0 6px 0 ${g.sh}">${ICONS[g.id]}</button>`).join('');
+  $('timeFill').style.width = (100 * remain / (S.minutes * 60)) + '%';
+};
+$('homeGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-game]'); if (!b) return;
+  if (remain === 0) { show('timeup'); return; }
+  openGame(b.dataset.game);
+});
+$('homeBtn').addEventListener('click', () => { stopAll(); show('home'); });
+
+let repeatFn = null;
+$('repeatBtn').addEventListener('click', () => { if (repeatFn) repeatFn(); });
+
+const lastTap = {t:0};
+const tooFast = () => { const n = Date.now(); if (n - lastTap.t < 450) return true; lastTap.t = n; return false; };
+const pulse = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+const confetti = () => {
+  const box = $('confetti'); const cols = ['#FF5A5F','#FFC93C','#4CC38A','#2F6FDB','#8B5CF6','#FF7A59'];
+  box.innerHTML = Array.from({length:28}, (_, i) => `<i style="left:${Math.random()*100}%;background:${cols[i%6]};animation-delay:${Math.random()*0.4}s"></i>`).join('');
+  setTimeout(() => { box.innerHTML = ''; }, 2200);
+};
+
+const openGame = (id) => {
+  const g = GAMES.find((x) => x.id === id);
+  $('game').style.background = g.screen;
+  $('gameIcon').innerHTML = ICONS[id].replace('<svg ', '<svg width="52" height="52" aria-hidden="true" ');
+  show('game');
+  $('gameBody').onclick = null;
+  ({animals:gAnimals, colors:gColors, count:gCount, shapes:gShapes, body:gBody, objects:gObjects})[id](g);
+};
+
+/* --- Lưới chạm chung (con vật, đồ vật, hình khối) --- */
+const tileGame = (g, items, intro, textOf) => {
+  const body = $('gameBody');
+  body.innerHTML = `<div class="grid">${items.map((it) =>
+    `<button class="tile" data-id="${esc(it.id)}" aria-label="${esc(it.name)}">${it.img ? `<img src="${it.img}" alt="">` : it.svg}${SPK}</button>`).join('')}</div>`;
+  repeatFn = () => speak(intro);
+  speak(intro);
+  body.querySelector('.grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-id]'); if (!b || tooFast()) return;
+    for (const t of body.querySelectorAll('.tile.sel')) t.classList.remove('sel');
+    b.classList.add('sel'); pulse(b, g.id === 'shapes' ? 'spin' : 'bounce');
+    const it = items.find((x) => x.id === b.dataset.id);
+    speakItem(it.id, textOf(it));
+    repeatFn = () => speakItem(it.id, textOf(it));
+  });
+};
+const gAnimals = (g) => {
+  const list = ANIMALS.map((a) => ({...a, svg:A[a.id]})).concat(custom.filter((c) => c.kind === 'animals').map((c) => ({...c, img:photoUrls[c.id] || ''})));
+  tileGame(g, list, 'Con gì đây?', (a) => a.name + '. ' + (a.sound || ''));
+};
+const gObjects = (g) => {
+  const list = OBJECTS.map((o) => ({...o, svg:O[o.id]})).concat(custom.filter((c) => c.kind === 'objects').map((c) => ({...c, img:photoUrls[c.id] || ''})));
+  tileGame(g, list, 'Đây là cái gì?', (o) => o.name);
+};
+const gShapes = (g) => tileGame(g, SHAPES.map((s) => ({...s, svg:SH[s.id]})), 'Hình gì đây?', (s) => s.name);
+
+/* --- Màu sắc --- */
+const gColors = () => {
+  const body = $('gameBody');
+  body.innerHTML = `<div class="grid colors">${COLORS.map((c) =>
+    `<button class="tile" data-id="${c.id}" aria-label="${c.name}" style="background:${c.hex}"></button>`).join('')}</div>`;
+  let target = COLORS[Math.floor(Math.random() * COLORS.length)];
+  const ask = () => speak(S.name + ' ơi, chạm vào ' + target.name.toLowerCase() + ' nào!');
+  repeatFn = ask; ask();
+  body.querySelector('.grid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-id]'); if (!b || tooFast()) return;
+    for (const t of body.querySelectorAll('.tile.sel')) t.classList.remove('sel');
+    b.classList.add('sel'); pulse(b, 'bounce');
+    const c = COLORS.find((x) => x.id === b.dataset.id);
+    if (c.id === target.id) {
+      speak('Đúng rồi! ' + c.name + '! Giỏi lắm!'); confetti();
+      const others = COLORS.filter((x) => x.id !== target.id);
+      target = others[Math.floor(Math.random() * others.length)];
+      setTimeout(() => { if (current === 'game' && repeatFn === ask) ask(); }, 2600);
+    } else {
+      speak('Đây là ' + c.name.toLowerCase() + '.');
+    }
+  });
+};
+
+/* --- Đếm số --- */
+const gCount = () => {
+  const body = $('gameBody');
+  let kind = COUNT_KINDS[0], n = 0;
+  const draw = () => {
+    body.innerHTML = `<div class="count-box">${[1,2,3,4,5].map((i) =>
+      `<button data-i="${i}" aria-label="${kind.name} ${i}" style="opacity:${i <= n ? 1 : .35};transform:scale(${i === n ? 1.12 : 1})">${COUNT_ICONS[kind.id]}</button>`).join('')}</div>
+      <div class="bignum"><b aria-live="polite">${n || ''}</b><div class="stars">${n >= 5 ? STAR + STAR + STAR : ''}</div></div>`;
+  };
+  const intro = () => speak('Mình cùng đếm ' + kind.name + ' nào!');
+  draw(); intro(); repeatFn = () => (n ? speak(NUMS[n]) : intro());
+  body.onclick = (e) => {
+    if (!e.target.closest('[data-i]') || tooFast()) return;
+    if (n >= 5) return;
+    n++; draw();
+    if (n < 5) speak(NUMS[n]);
+    else {
+      speak('Năm! Có năm ' + kind.name + '. Giỏi lắm, ' + S.name + '!'); confetti();
+      setTimeout(() => {
+        if (current !== 'game' || !body.querySelector('.count-box')) return;
+        kind = COUNT_KINDS[(COUNT_KINDS.indexOf(kind) + 1) % COUNT_KINDS.length]; n = 0; draw(); intro();
+      }, 4200);
+    }
+  };
+};
+
+/* --- Cơ thể bé --- */
+const gBody = () => {
+  const body = $('gameBody');
+  body.onclick = null;
+  body.innerHTML = `<div class="body-wrap">${KID}</div>`;
+  const intro = () => speak(S.name + ' ơi, chạm vào em bé nào!');
+  repeatFn = intro; intro();
+  body.querySelector('svg').addEventListener('click', (e) => {
+    const p = e.target.closest('.part'); if (!p || tooFast()) return;
+    for (const x of body.querySelectorAll('.part.lit')) x.classList.remove('lit');
+    p.classList.add('lit');
+    const t = PARTS[p.dataset.part];
+    speak('Đây là ' + t.toLowerCase() + '.');
+    repeatFn = () => speak('Đây là ' + t.toLowerCase() + '.');
+  });
+};
+
+/* ---------- GIỮ 3 GIÂY ---------- */
+for (const h of document.querySelectorAll('[data-hold]')) {
+  let timer = null;
+  const start = (e) => { e.preventDefault(); h.classList.add('holding'); timer = setTimeout(() => { h.classList.remove('holding'); stopAll(); show('parent'); }, 3000); };
+  const cancel = () => { clearTimeout(timer); h.classList.remove('holding'); };
+  h.addEventListener('pointerdown', start);
+  for (const ev of ['pointerup','pointerleave','pointercancel']) h.addEventListener(ev, cancel);
+  h.addEventListener('contextmenu', (e) => e.preventDefault());
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show('parent'); } });
+}
+document.addEventListener('contextmenu', (e) => { if (current !== 'parent') e.preventDefault(); });
+
+/* ---------- KHU VỰC BA MẸ ---------- */
+const renderVoiceNote = () => {
+  const el = $('voiceNote'); if (!el) return;
+  if (!synth) { el.className = 'note bad'; el.textContent = 'Trình duyệt này không có giọng đọc. Hãy dùng giọng ba mẹ bên dưới.'; return; }
+  if (viVoice) { el.className = 'note ok'; el.textContent = 'Đang dùng giọng tiếng Việt: ' + viVoice.name + '.'; }
+  else { el.className = 'note bad'; el.textContent = 'Chưa thấy giọng tiếng Việt. Trên iPhone: Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói › Tiếng Việt, tải một giọng (ví dụ Linh), rồi mở lại game.'; }
+};
+const renderParent = async () => {
+  $('todayMin').textContent = 'Hôm nay ' + Math.round(todaySec / 60) + ' ph';
+  $('segMin').innerHTML = [5,10,15].map((m) => `<button type="button" data-min="${m}" aria-pressed="${S.minutes === m}">${m} phút</button>`).join('');
+  $('remainNote').textContent = 'Lần chơi này còn ' + Math.ceil(remain / 60) + ' phút.';
+  $('segRate').innerHTML = [['slow','Chậm'],['normal','Vừa']].map(([k,l]) => `<button type="button" data-rate="${k}" aria-pressed="${S.rate === k}">${l}</button>`).join('');
+  $('kidName').value = S.name;
+  $('gameChecks').innerHTML = GAMES.map((g) => `<label><input type="checkbox" data-en="${g.id}" ${S.enabled[g.id] ? 'checked' : ''}>${g.title}</label>`).join('');
+  renderVoiceNote();
+  $('voiceHelp').textContent = canRec
+    ? 'Bấm Ghi âm để đọc tên bằng giọng ba mẹ. Có giọng ba mẹ thì game phát giọng đó thay cho giọng máy.'
+    : 'Game đang mở bên trong Claude nên micro bị chặn. Mở bằng link riêng (GitHub Pages) để ghi âm trực tiếp. Tạm thời: ghi bằng app Ghi âm của iPhone, bấm Chia sẻ › Lưu vào Tệp, rồi bấm Chọn file.';
+  $('addRecBtn').style.display = canRec ? '' : 'none';
+  await loadVoiceKeys();
+  const rows = ANIMALS.concat(OBJECTS, custom);
+  $('voiceList').innerHTML = rows.map((r) => {
+    const has = voiceKeys.has(r.id);
+    return `<div class="row"><span style="font-weight:600">${esc(r.name)} <span class="note" style="margin:0">· ${has ? 'giọng ba mẹ' : 'giọng máy'}</span></span>
+      <span class="acts">${has ? `<button class="btn" type="button" data-play="${esc(r.id)}">Nghe</button><button class="btn warn" type="button" data-unvoice="${esc(r.id)}">Bỏ</button>` : ''}
+      ${canRec ? `<button class="btn" type="button" data-rec="${esc(r.id)}" data-name="${esc(r.name)}">Ghi âm</button>` : ''}
+      <label class="btn filebtn"${canRec ? ' style="display:none"' : ''}>Chọn file<input type="file" accept="audio/*" data-voice="${esc(r.id)}" aria-label="Chọn file ghi âm cho ${esc(r.name)}"></label></span></div>`;
+  }).join('');
+  $('customList').innerHTML = custom.length ? custom.map((c) => `<div class="row"><span style="display:flex;align-items:center;gap:10px;font-weight:600">${photoUrls[c.id] ? `<img src="${photoUrls[c.id]}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover">` : ''}${esc(c.name)}</span>
+      <span class="acts"><button class="btn warn" type="button" data-del="${esc(c.id)}">Xóa</button></span></div>`).join('') : '<p class="note" style="margin:0">Chưa có mục nào.</p>';
+  $('storeNote').textContent = dbOk ? 'Ảnh và giọng được lưu ngay trên điện thoại này, không gửi đi đâu. Xóa dữ liệu trình duyệt thì sẽ mất.' : 'Trình duyệt không cho lưu lâu dài: mục thêm mới sẽ mất khi đóng trang.';
+};
+$('parentBack').addEventListener('click', () => show(remain === 0 ? 'timeup' : 'home'));
+$('parent').addEventListener('click', async (e) => {
+  const t = e.target;
+  if (t.dataset.min) { S.minutes = +t.dataset.min; remain = S.minutes * 60; saveS(); renderParent(); }
+  else if (t.dataset.rate) { S.rate = t.dataset.rate; saveS(); renderParent(); }
+  else if (t.dataset.rec) { openRec(t.dataset.rec, t.dataset.name); }
+  else if (t.dataset.play) { speakItem(t.dataset.play, ''); }
+  else if (t.dataset.unvoice) { await delMedia('voice:' + t.dataset.unvoice); renderParent(); }
+  else if (t.dataset.del) {
+    if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Bấm lần nữa để xóa'; return; }
+    const id = t.dataset.del; await delItem(id); await delMedia('photo:' + id); await delMedia('voice:' + id);
+    if (photoUrls[id]) { URL.revokeObjectURL(photoUrls[id]); delete photoUrls[id]; }
+    await loadCustom(); renderParent();
+  }
+});
+$('resetTimer').addEventListener('click', () => { remain = S.minutes * 60; renderParent(); });
+$('testVoice').addEventListener('click', () => {
+  const st = $('soundStatus');
+  if (!synth) { st.className = 'status bad'; st.textContent = 'Trình duyệt này không có giọng đọc.'; return; }
+  let started = false;
+  st.className = 'status'; st.textContent = 'Đang thử…';
+  speak('Xin chào ' + S.name + '! Mình cùng chơi nhé!', () => { started = true; st.className = 'status ok'; st.textContent = 'Giọng đọc chạy bình thường. Nếu vẫn không nghe: bật chuông ở nút bên hông máy và tăng âm lượng.'; });
+  setTimeout(() => {
+    if (started) return;
+    st.className = 'status bad';
+    st.textContent = inFrame
+      ? 'Giọng đọc không chạy. Game đang mở bên trong Claude, nơi âm thanh có thể bị chặn: hãy mở bằng link riêng (GitHub Pages) trong Safari.'
+      : 'Giọng đọc không chạy. Kiểm tra giọng tiếng Việt (dòng phía trên), rồi tắt hẳn Safari và mở lại game.';
+  }, 2500);
+});
+$('kidName').addEventListener('change', (e) => { S.name = e.target.value.trim() || 'Sam'; saveS(); });
+$('gameChecks').addEventListener('change', (e) => {
+  const id = e.target.dataset.en; if (!id) return;
+  S.enabled[id] = e.target.checked;
+  if (!Object.values(S.enabled).some(Boolean)) { S.enabled[id] = true; e.target.checked = true; }
+  saveS();
+});
+$('voiceList').addEventListener('change', async (e) => {
+  const id = e.target.dataset.voice; const f = e.target.files && e.target.files[0];
+  if (!id || !f) return;
+  await putMedia('voice:' + id, f); renderParent();
+});
+$('addRecBtn').addEventListener('click', () => openRec('__new', $('addName').value.trim() || 'mục mới'));
+$('addKind').addEventListener('change', (e) => { $('addSoundWrap').style.display = e.target.value === 'animals' ? '' : 'none'; });
+$('addForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('addName').value.trim(); const photo = $('addPhoto').files[0]; const audio = pendingAudio || $('addAudio').files[0];
+  if (!name || !photo) { $('addNote').textContent = 'Cần có tên và ảnh.'; return; }
+  const id = 'c' + Date.now().toString(36);
+  const kind = $('addKind').value;
+  await putMedia('photo:' + id, photo);
+  if (audio) await putMedia('voice:' + id, audio);
+  await putItem({id, kind, name, sound: kind === 'animals' ? $('addSound').value.trim() : ''});
+  e.target.reset(); pendingAudio = null; $('addRecNote').textContent = ''; $('addSoundWrap').style.display = '';
+  $('addNote').textContent = 'Đã thêm "' + name + '" vào ' + (kind === 'animals' ? 'Con gì đây?' : 'Đồ vật') + '.';
+  await loadCustom(); renderParent();
+});
+
+/* ---------- KHỞI ĐỘNG ---------- */
+if (synth) { pickVoice(); try { synth.onvoiceschanged = pickVoice; } catch (e) {} }
+renderHome();
+if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+openDB().then(async () => { await loadCustom(); await loadVoiceKeys(); });
+}
+</script>
+</body>
+</html>
