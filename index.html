@@ -46,6 +46,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hold svg.ring{position:absolute;inset:-4px;width:64px;height:64px;transform:rotate(-90deg);pointer-events:none}
 .hold svg.ring circle{fill:none;stroke:var(--accent);stroke-width:5;stroke-dasharray:189;stroke-dashoffset:189}
 .hold.holding svg.ring circle{transition:stroke-dashoffset 3s linear;stroke-dashoffset:0}
+.hold.quick.holding svg.ring circle{transition-duration:1s}
+#rotBtn[hidden]{display:none}
+#game.land{inset:auto;top:0;left:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);padding:12px calc(env(safe-area-inset-top) + 16px) 12px calc(env(safe-area-inset-bottom) + 16px)}
+#game.land #gameBody{flex-direction:row!important;align-items:stretch}
+#game.land .songbar{flex-direction:column;flex-wrap:nowrap;justify-content:center}
+#game.land .xylo{height:100%}
+#game.land .drum{align-self:center;width:auto;height:72%;aspect-ratio:1/1}
+#game.land .grid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}
+#game.land .stopbtn{align-self:center}
 .grid.g3{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .grid.g3{grid-auto-rows:minmax(104px,150px)}
 .grid.g3 .tile{min-height:104px;border-radius:22px}
@@ -157,6 +166,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   <div class="bar">
     <button class="round" id="homeBtn" aria-label="Về màn hình chính"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4A5878" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
     <button class="round" id="repeatBtn" aria-label="Nghe lại" style="width:72px;height:72px;border-radius:36px;background:#FFC93C;box-shadow:0 5px 0 #E9A800"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F2A44" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg></button>
+    <button class="round hold quick" id="rotBtn" hidden aria-label="Giữ 1 giây để xoay ngang hoặc dọc"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#4A5878" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="16" rx="2"/><path d="M11 16h2"/><path d="M20 9a8 8 0 0 1-1 8M19 17l1.5-.5M19 17l-.3-1.6"/></svg><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/></svg></button>
     <span id="gameIcon" style="width:56px;height:56px;display:flex;align-items:center;justify-content:center"></span>
   </div>
   <div id="gameBody" style="flex:1;display:flex;flex-direction:column;gap:14px;min-height:0"></div>
@@ -403,7 +413,7 @@ const NUMS = ['Không','Một','Hai','Ba','Bốn','Năm'];
 const COUNT_KINDS = [{id:'tao',name:'quả táo'},{id:'bong',name:'quả bóng'},{id:'sao',name:'ngôi sao'}];
 
 /* ---------- LƯU TRỮ ---------- */
-const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
+const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, land:false, enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem('ccs-settings'); if (raw) { const p = JSON.parse(raw); S = Object.assign(S, p); S.enabled = Object.assign({}, DEF.enabled, p.enabled || {}); } } catch (e) {}
 const saveS = () => { try { localStorage.setItem('ccs-settings', JSON.stringify(S)); } catch (e) {} };
@@ -587,7 +597,26 @@ $('homeGrid').addEventListener('click', (e) => {
   if (remain === 0) { show('timeup'); return; }
   openGame(b.dataset.game);
 });
-$('homeBtn').addEventListener('click', () => { stopAll(); stopSong(); newRound(); $('gameBody').onclick = null; $('gameBody').onpointerdown = null; show('home'); });
+$('homeBtn').addEventListener('click', () => { stopAll(); stopSong(); newRound(); $('gameBody').onclick = null; $('gameBody').onpointerdown = null; show('home'); applyLand(); });
+
+/* --- Xoay ngang cho Âm nhạc và Bài hát --- */
+const ROT_GAMES = ['music', 'songs'];
+let curGame = null;
+const applyLand = () => {
+  const g = $('game'), on = !!S.land && current === 'game' && ROT_GAMES.includes(curGame);
+  g.classList.toggle('land', on);
+  if (on) { g.style.width = window.innerHeight + 'px'; g.style.height = window.innerWidth + 'px'; }
+  else { g.style.width = ''; g.style.height = ''; }
+};
+window.addEventListener('resize', applyLand);
+{
+  const r = $('rotBtn'); let tm = null;
+  const flip = () => { S.land = !S.land; saveS(); applyLand(); };
+  r.addEventListener('pointerdown', (e) => { e.preventDefault(); r.classList.add('holding'); tm = setTimeout(() => { r.classList.remove('holding'); flip(); }, 1000); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) r.addEventListener(ev, () => { clearTimeout(tm); r.classList.remove('holding'); });
+  r.addEventListener('contextmenu', (e) => e.preventDefault());
+  r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+}
 
 let repeatFn = null;
 $('repeatBtn').addEventListener('click', () => { if (repeatFn) repeatFn(); });
@@ -605,7 +634,8 @@ const openGame = (id) => {
   const g = GAMES.find((x) => x.id === id);
   $('game').style.background = g.screen;
   $('gameIcon').innerHTML = ICONS[id].replace('<svg ', '<svg width="52" height="52" aria-hidden="true" ');
-  show('game');
+  curGame = id; $('rotBtn').hidden = !ROT_GAMES.includes(id);
+  show('game'); applyLand();
   $('gameBody').onclick = null; $('gameBody').onpointerdown = null;
   ({animals:gAnimals, colors:gColors, count:gCount, shapes:gShapes, body:gBody, objects:gObjects, vehicles:gVehicles, fruits:gFruits, family:gFamily, music:gMusic, songs:gSongs, memory:gMemory, shadow:gShadow, sort:gSort})[id](g);
 };
