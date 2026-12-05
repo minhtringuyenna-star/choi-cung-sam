@@ -7,4 +7,4 @@ Chạy trên trình duyệt điện thoại, không cần cài đặt.
 - `sw.js` – lưu game vào máy để chơi khi không có mạng
 - `manifest.webmanifest`, `icon-*.png` – tên và biểu tượng khi thêm ra màn hình chính
 
-Khi sửa `index.html`, đổi `choi-cung-sam-v1` trong `sw.js` thành `v2`, `v3`… để điện thoại tải bản mới.
+Khi sửa game, tăng `APP_VERSION` trong `index.html` và số `choi-cung-sam-vN` trong `sw.js`. Có mạng thì game luôn tải trang mới nhất.

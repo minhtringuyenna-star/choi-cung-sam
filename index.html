@@ -209,6 +209,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   </div>
 
   <div class="card">
+    <h2>Ngôn ngữ</h2>
+    <div class="seg" id="segLang"></div>
+    <p class="note" id="enNote" style="margin:4px 0 10px"></p>
     <h2>Cách chơi</h2>
     <p class="note" style="margin:0 0 6px">Nghe tên: bé chạm hình nào, game đọc tên hình đó. Tìm hình: game hỏi "Con mèo đâu rồi?" để bé tìm và chạm đúng.</p>
     <div class="seg" id="segMode"></div>
@@ -234,6 +237,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     <form id="addForm">
       <div class="field"><label for="addKind">Loại</label><select id="addKind"><option value="animals">Con vật</option><option value="vehicles">Xe cộ</option><option value="fruits">Trái cây</option><option value="objects">Đồ vật</option><option value="family">Gia đình (ảnh ba, mẹ, ông, bà…)</option><option value="songs">Bài hát (ba mẹ hát hoặc file nhạc)</option></select></div>
       <div class="field"><label for="addName" id="addNameLabel">Tên gọi (ví dụ: Con mèo Mướp)</label><input id="addName" required maxlength="30" autocomplete="off"></div>
+      <div class="field"><label for="addEn">Tên tiếng Anh (không bắt buộc, ví dụ: Cat)</label><input id="addEn" maxlength="30" autocomplete="off" lang="en"></div>
       <div class="field" id="addSoundWrap"><label for="addSound">Tiếng kêu (không bắt buộc)</label><input id="addSound" maxlength="30" autocomplete="off" placeholder="Meo meo!"></div>
       <div class="field"><label for="addPhoto">Ảnh (chụp hoặc chọn từ thư viện)</label><input id="addPhoto" type="file" accept="image/*" required></div>
       <div class="field"><span id="addAudioLabel">Giọng ba mẹ (không bắt buộc)</span>
@@ -250,6 +254,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     <div id="customList"></div>
     <p class="note" id="storeNote"></p>
   </div>
+
+  <div class="card">
+    <h2>Sao lưu</h2>
+    <p class="note" style="margin:0 0 8px">Gom cài đặt, ảnh, giọng ghi âm và bài hát của ba mẹ vào một file. Nên lưu vào iCloud Drive. Khi đổi máy hoặc lỡ xóa dữ liệu, bấm Khôi phục và chọn file đó.</p>
+    <div class="seg">
+      <button class="btn primary" type="button" id="backupBtn">Sao lưu</button>
+      <label class="btn filebtn" style="justify-content:center">Khôi phục<input type="file" id="restoreFile" accept=".json,application/json" aria-label="Chọn file sao lưu để khôi phục"></label>
+    </div>
+    <button class="btn primary" type="button" id="backupSave" hidden style="width:100%;margin-top:8px">Lưu file sao lưu</button>
+    <button class="btn warn" type="button" id="restoreGo" hidden style="width:100%;margin-top:8px">Bấm để khôi phục (thay dữ liệu hiện tại)</button>
+    <p class="note" id="backupNote" role="status"></p>
+  </div>
+  <p class="note" id="verNote" style="text-align:center;margin:10px 0 28px"></p>
 </section>
 
 <div class="rec" id="rec" hidden role="dialog" aria-modal="true" aria-labelledby="recTitle">
@@ -410,10 +427,25 @@ const SHAPES = [
 ];
 const PARTS = {mat:'Đôi mắt',mui:'Cái mũi',mieng:'Cái miệng',tai:'Cái tai',toc:'Mái tóc',tay:'Bàn tay',chan:'Bàn chân',bung:'Cái bụng'};
 const NUMS = ['Không','Một','Hai','Ba','Bốn','Năm'];
-const COUNT_KINDS = [{id:'tao',name:'quả táo'},{id:'bong',name:'quả bóng'},{id:'sao',name:'ngôi sao'}];
+const COUNT_KINDS = [{id:'tao',name:'quả táo',en:'apples'},{id:'bong',name:'quả bóng',en:'balls'},{id:'sao',name:'ngôi sao',en:'stars'}];
+const EN = {
+  cho:'Dog', meo:'Cat', ga:'Chicken', vit:'Duck', bo:'Cow', heo:'Pig', ca:'Fish', chim:'Bird', voi:'Elephant', khi:'Monkey', sutu:'Lion', ech:'Frog', ngua:'Horse', tho:'Rabbit',
+  xemay:'Motorbike', oto:'Car', xebuyt:'Bus', cuuthuong:'Ambulance', maybay:'Airplane', tauhoa:'Train',
+  chuoi:'Banana', cam:'Orange', duahau:'Watermelon', xoai:'Mango', nho:'Grapes', thanhlong:'Dragon fruit',
+  ly:'Cup', muong:'Spoon', giay:'Shoes', ao:'Shirt', ghe:'Chair', den:'Lamp'
+};
+for (const list of [ANIMALS, VEHICLES, FRUITS, OBJECTS]) for (const x of list) x.en = EN[x.id];
+const COLOR_EN = {do:'red', vang:'yellow', xanhduong:'blue', xanhla:'green', cam:'orange', tim:'purple'};
+for (const c of COLORS) c.en = COLOR_EN[c.id];
+const SHAPE_EN = {tron:'Circle', vuong:'Square', tamgiac:'Triangle', chunhat:'Rectangle', sao:'Star', tim:'Heart'};
+for (const x of SHAPES) x.en = SHAPE_EN[x.id];
+const PARTS_EN = {mat:'eyes', mui:'nose', mieng:'mouth', tai:'ears', toc:'hair', tay:'hands', chan:'feet', bung:'tummy'};
+const NUMS_EN = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
+const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const APP_VERSION = 7;
 
 /* ---------- LƯU TRỮ ---------- */
-const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, land:false, enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
+const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, land:false, lang:'vi', enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem('ccs-settings'); if (raw) { const p = JSON.parse(raw); S = Object.assign(S, p); S.enabled = Object.assign({}, DEF.enabled, p.enabled || {}); } } catch (e) {}
 const saveS = () => { try { localStorage.setItem('ccs-settings', JSON.stringify(S)); } catch (e) {} };
@@ -462,9 +494,9 @@ const loadVoiceKeys = async () => {
 
 /* ---------- GIỌNG ĐỌC ---------- */
 const synth = window.speechSynthesis;
-let viVoice = null;
+let viVoice = null, enVoice = null;
 const pickVoice = () => {
-  try { const vs = synth ? synth.getVoices() : []; viVoice = vs.find((v) => /^vi/i.test(v.lang)) || null; } catch (e) { viVoice = null; }
+  try { const vs = synth ? synth.getVoices() : []; viVoice = vs.find((v) => /^vi/i.test(v.lang)) || null; enVoice = vs.find((v) => /^en[-_]US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null; } catch (e) { viVoice = null; enVoice = null; }
   renderVoiceNote();
 };
 let player = null;
@@ -481,13 +513,14 @@ const stopAll = () => {
   if (player) { try { player.pause(); } catch (e) {} player = null; }
   return busy;
 };
-const say = (text, onstart) => {
+const say = (text, onstart, lang) => {
   if (!synth || !text) return;
   try {
     synth.resume();
     const u = new SpeechSynthesisUtterance(text);
-    if (viVoice) { u.voice = viVoice; u.lang = viVoice.lang; } else { u.lang = 'vi-VN'; }
-    u.rate = S.rate === 'slow' ? 0.8 : 1; u.pitch = 1.1;
+    if (lang === 'en') { if (enVoice) { u.voice = enVoice; u.lang = enVoice.lang; } else { u.lang = 'en-US'; } u.rate = S.rate === 'slow' ? 0.85 : 1; }
+    else { if (viVoice) { u.voice = viVoice; u.lang = viVoice.lang; } else { u.lang = 'vi-VN'; } u.rate = S.rate === 'slow' ? 0.8 : 1; }
+    u.pitch = 1.1;
     if (onstart) u.onstart = onstart;
     synth.speak(u);
   } catch (e) {}
@@ -500,6 +533,35 @@ const speakItem = async (id, text) => {
     if (b) { try { player = new Audio(URL.createObjectURL(b)); await player.play(); return; } catch (e) {} }
   }
   if (busy) setTimeout(() => say(text), 140); else say(text);
+};
+/* Ngôn ngữ: vi = tiếng Việt, bi = song ngữ, en = tiếng Anh */
+const sayAll = (parts, onstart) => parts.forEach((x, i) => say(x.t, i === 0 ? onstart : null, x.l));
+const speakParts = (parts, onstart) => { if (stopAll()) setTimeout(() => sayAll(parts, onstart), 140); else sayAll(parts, onstart); };
+const L = (vi, en) => {
+  if (S.lang === 'en' && en) return [{t:en, l:'en'}];
+  if (S.lang === 'bi' && en) return [{t:vi, l:'vi'}, {t:en, l:'en'}];
+  return [{t:vi, l:'vi'}];
+};
+const speakL = (vi, en, onstart) => speakParts(L(vi, en), onstart);
+const itemParts = (it, viText) => {
+  if (!it.en || S.lang === 'vi') return [{t:viText, l:'vi'}];
+  if (S.lang === 'en') return [{t:it.en + '!', l:'en'}].concat(it.sound ? [{t:it.sound, l:'vi'}] : []);
+  return [{t:viText, l:'vi'}, {t:it.en + '!', l:'en'}];
+};
+const sayItem = async (it, viText) => {
+  const busy = stopAll();
+  if (S.lang !== 'en' && voiceKeys.has(it.id)) {
+    const b = await getMedia('voice:' + it.id);
+    if (b) {
+      try {
+        player = new Audio(URL.createObjectURL(b));
+        if (S.lang === 'bi' && it.en) { const en = it.en; player.onended = () => say(en + '!', null, 'en'); }
+        await player.play(); return;
+      } catch (e) {}
+    }
+  }
+  const parts = itemParts(it, viText);
+  if (busy) setTimeout(() => sayAll(parts), 140); else sayAll(parts);
 };
 
 /* ---------- GHI ÂM ---------- */
@@ -572,7 +634,7 @@ const tick = () => {
   remain = Math.max(0, remain - 1);
   todaySec++; if (todaySec % 10 === 0) { try { localStorage.setItem(todayKey(), todaySec); } catch (e) {} }
   $('timeFill').style.width = (100 * remain / (S.minutes * 60)) + '%';
-  if (remain === 0) { const playing = !!SONG.id; stopSong(true); show('timeup'); setTimeout(() => speak(S.name + ' giỏi lắm! Mình cho mắt nghỉ một chút, rồi đi chơi với ba mẹ nhé!'), playing ? 2000 : 0); }
+  if (remain === 0) { const playing = !!SONG.id; stopSong(true); show('timeup'); setTimeout(() => speakL(S.name + ' giỏi lắm! Mình cho mắt nghỉ một chút, rồi đi chơi với ba mẹ nhé!', 'Great job, ' + S.name + '! Time to rest your eyes.'), playing ? 2000 : 0); }
 };
 const ticker = setInterval(tick, 1000);
 
@@ -651,7 +713,7 @@ const newRound = () => { $('gameBody').dataset.round = String(Date.now() + Math.
 const findGame = (g, items, textOf) => {
   const body = $('gameBody');
   let target = null, last = null;
-  const ask = () => speak(target.name + ' đâu rồi?');
+  const ask = () => speakL(target.name + ' đâu rồi?', target.en ? 'Find the ' + target.en.toLowerCase() + '!' : null);
   const next = () => {
     newRound();
     const pool = shuffle(items.filter((x) => !last || x.id !== last.id || items.length < 3));
@@ -667,44 +729,44 @@ const findGame = (g, items, textOf) => {
     b.classList.add('sel'); pulse(b, 'bounce');
     const it = items.find((x) => x.id === b.dataset.id);
     if (it.id === target.id) {
-      speak('Đúng rồi! ' + it.name + '! Giỏi lắm!'); confetti();
+      speakL('Đúng rồi! ' + it.name + '! Giỏi lắm!', it.en ? 'Yes! ' + it.en + '! Good job!' : null); confetti();
       setTimeout(stillHere(next), 2800);
     } else {
-      speakItem(it.id, textOf(it));
+      sayItem(it, textOf(it));
     }
   };
   next();
 };
 
-const tileGame = (g, items, intro, textOf) => {
+const tileGame = (g, items, intro, textOf, introEn) => {
   if (S.mode === 'find' && items.length >= 2) return findGame(g, items, textOf);
   const body = $('gameBody');
   body.innerHTML = `<div class="grid">${items.map((it) =>
     `<button class="tile" data-id="${esc(it.id)}" aria-label="${esc(it.name)}">${it.img ? `<img src="${it.img}" alt="">` : it.svg}${SPK}</button>`).join('')}</div>`;
-  repeatFn = () => speak(intro);
-  speak(intro);
+  repeatFn = () => speakL(intro, introEn);
+  speakL(intro, introEn);
   body.querySelector('.grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-id]'); if (!b || tooFast()) return;
     for (const t of body.querySelectorAll('.tile.sel')) t.classList.remove('sel');
     b.classList.add('sel'); pulse(b, g.id === 'shapes' ? 'spin' : 'bounce');
     const it = items.find((x) => x.id === b.dataset.id);
-    speakItem(it.id, textOf(it));
-    repeatFn = () => speakItem(it.id, textOf(it));
+    sayItem(it, textOf(it));
+    repeatFn = () => sayItem(it, textOf(it));
   });
 };
 const gAnimals = (g) => {
   const list = ANIMALS.map((a) => ({...a, svg:A[a.id]})).concat(custom.filter((c) => c.kind === 'animals').map((c) => ({...c, img:photoUrls[c.id] || ''})));
-  tileGame(g, list, 'Con gì đây?', (a) => a.name + '. ' + (a.sound || ''));
+  tileGame(g, list, 'Con gì đây?', (a) => a.name + '. ' + (a.sound || ''), 'What animal is this?');
 };
 const gObjects = (g) => {
   const list = OBJECTS.map((o) => ({...o, svg:O[o.id]})).concat(custom.filter((c) => c.kind === 'objects').map((c) => ({...c, img:photoUrls[c.id] || ''})));
-  tileGame(g, list, 'Đây là cái gì?', (o) => o.name);
+  tileGame(g, list, 'Đây là cái gì?', (o) => o.name, 'What is this?');
 };
-const gShapes = (g) => tileGame(g, SHAPES.map((s) => ({...s, svg:SH[s.id]})), 'Hình gì đây?', (s) => s.name);
+const gShapes = (g) => tileGame(g, SHAPES.map((s) => ({...s, svg:SH[s.id]})), 'Hình gì đây?', (s) => s.name, 'What shape is this?');
 const withCustom = (base, art, kind) => base.map((x) => ({...x, svg:art[x.id]})).concat(custom.filter((c) => c.kind === kind).map((c) => ({...c, img:photoUrls[c.id] || ''})));
-const gVehicles = (g) => tileGame(g, withCustom(VEHICLES, V, 'vehicles'), 'Xe gì đây?', (v) => v.name + '. ' + (v.sound || ''));
-const gFruits = (g) => tileGame(g, withCustom(FRUITS, F, 'fruits'), 'Quả gì đây?', (f) => f.name);
-const gFamily = (g) => tileGame(g, withCustom([], {}, 'family'), 'Ai đây nhỉ?', (p) => p.name + ' đây!');
+const gVehicles = (g) => tileGame(g, withCustom(VEHICLES, V, 'vehicles'), 'Xe gì đây?', (v) => v.name + '. ' + (v.sound || ''), 'What is this?');
+const gFruits = (g) => tileGame(g, withCustom(FRUITS, F, 'fruits'), 'Quả gì đây?', (f) => f.name, 'What fruit is this?');
+const gFamily = (g) => tileGame(g, withCustom([], {}, 'family'), 'Ai đây nhỉ?', (p) => p.name + ' đây!', 'Who is this?');
 
 /* --- Âm nhạc: đàn 5 phím + trống --- */
 let actx = null;
@@ -812,7 +874,7 @@ const gSongs = async () => {
   const items = SONGS.map((x) => ({...x, svg:x.icon})).concat(mine.map((c) => ({...c, img:photoUrls[c.id] || '', mine:true})));
   body.innerHTML = `<div class="grid">${items.map((it) => `<button class="tile" data-id="${esc(it.id)}" aria-label="${esc(it.name)}">${pic(it)}</button>`).join('')}</div>
     <button class="stopbtn" data-stop="1" aria-label="Dừng nhạc"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg></button>`;
-  const intro = () => speak('Bé muốn nghe bài nào?');
+  const intro = () => speakL('Bé muốn nghe bài nào?', 'Which song do you want?');
   repeatFn = intro; intro();
   body.onclick = (e) => {
     if (e.target.closest('[data-stop]')) { stopSong(); return; }
@@ -856,7 +918,7 @@ const gMusic = () => {
     if (!song) return;
     const k = body.querySelector(`.xylo [data-n="${song.notes[idx].n}"]`); if (k) k.classList.add('next');
   };
-  const intro = () => speak(song ? 'Gõ theo phím đang nhún nhé!' : 'Mình cùng chơi nhạc nào!');
+  const intro = () => speakL(song ? 'Gõ theo phím đang nhún nhé!' : 'Mình cùng chơi nhạc nào!', song ? 'Tap the bouncing key!' : "Let's play music!");
   repeatFn = intro;
   body.onpointerdown = (e) => {
     const sb = e.target.closest('[data-song]');
@@ -892,25 +954,25 @@ const gMemory = () => {
     const pick = shuffle(pool).slice(0, n);
     cards = shuffle(pick.concat(pick)).map((it, i) => ({k:i, it, open:false, done:false}));
     open = []; busy = false; draw();
-    speak('Tìm hai hình giống nhau nào!');
+    speakL('Tìm hai hình giống nhau nào!', 'Find two pictures that match!');
   };
   const draw = () => {
     body.innerHTML = `<div class="cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">${cards.map((c) =>
       `<button class="card2${c.open || c.done ? ' open' : ''}${c.done ? ' done' : ''}" data-k="${c.k}" aria-label="${c.open || c.done ? esc(c.it.name) : 'Thẻ úp'}">${c.open || c.done ? c.it.svg : STAR.replace('#FFC93C', '#B79BFA')}</button>`).join('')}</div>`;
   };
-  repeatFn = () => speak('Tìm hai hình giống nhau nào!');
+  repeatFn = () => speakL('Tìm hai hình giống nhau nào!', 'Find two pictures that match!');
   body.onclick = (e) => {
     const b = e.target.closest('[data-k]'); if (!b || busy) return;
     const c = cards[+b.dataset.k]; if (c.open || c.done) return;
     c.open = true; open.push(c); draw();
     const el = body.querySelector(`[data-k="${c.k}"]`); if (el) pulse(el, 'bounce');
-    speak(c.it.name);
+    speakParts(itemParts(c.it, c.it.name));
     if (open.length === 2) {
       const [a, b2] = open;
       if (a.it.id === b2.it.id) {
         a.done = b2.done = true; a.open = b2.open = false; open = [];
-        setTimeout(() => { draw(); say('Giống nhau rồi!'); }, 500);
-        if (cards.every((x) => x.done)) { setTimeout(stillHere(() => { confetti(); speak('Giỏi lắm, ' + S.name + '! Tìm hết rồi!'); }), 1400); setTimeout(stillHere(deal), 4600); }
+        setTimeout(() => { draw(); sayAll(L('Giống nhau rồi!', 'Match!')); }, 500);
+        if (cards.every((x) => x.done)) { setTimeout(stillHere(() => { confetti(); speakL('Giỏi lắm, ' + S.name + '! Tìm hết rồi!', 'Great job, ' + S.name + '! All done!'); }), 1400); setTimeout(stillHere(deal), 4600); }
       } else {
         busy = true;
         setTimeout(stillHere(() => { a.open = b2.open = false; open = []; busy = false; draw(); }), 1500);
@@ -925,7 +987,7 @@ const gShadow = () => {
   const body = $('gameBody');
   const pool = ANIMALS.map((a) => ({...a, svg:A[a.id]})).concat(VEHICLES.map((v) => ({...v, svg:V[v.id]})), FRUITS.map((f) => ({...f, svg:F[f.id]})));
   let target = null, solved = false;
-  const ask = () => speak('Cái bóng này là của ai?');
+  const ask = () => speakL('Cái bóng này là của ai?', 'Whose shadow is this?');
   const next = () => {
     newRound(); solved = false;
     const p = shuffle(pool); target = p[0];
@@ -941,9 +1003,9 @@ const gShadow = () => {
     const it = pool.find((x) => x.id === b.dataset.id);
     if (it.id === target.id) {
       solved = true; body.querySelector('.shadowbox').classList.remove('dark');
-      speak('Đúng rồi! ' + it.name + '!'); confetti();
+      speakL('Đúng rồi! ' + it.name + '!', 'Yes! ' + it.en + '!'); confetti();
       setTimeout(stillHere(next), 3000);
-    } else speak(it.name + '.');
+    } else speakParts(itemParts(it, it.name + '.'));
   };
   next();
 };
@@ -951,7 +1013,7 @@ const gShadow = () => {
 /* --- Bỏ đồ chơi vào giỏ cùng màu --- */
 const gSort = () => {
   const body = $('gameBody');
-  const cols = [{id:'do', name:'màu đỏ', hex:'#E5484D'}, {id:'vang', name:'màu vàng', hex:'#F2B600'}, {id:'xanh', name:'màu xanh lá', hex:'#2E9E62'}];
+  const cols = [{id:'do', name:'màu đỏ', en:'red', hex:'#E5484D'}, {id:'vang', name:'màu vàng', en:'yellow', hex:'#F2B600'}, {id:'xanh', name:'màu xanh lá', en:'green', hex:'#2E9E62'}];
   const kinds = [BALL, STARC, HEART];
   let left = 0;
   const deal = () => {
@@ -960,9 +1022,9 @@ const gSort = () => {
     left = toys.length;
     body.innerHTML = `<div class="toys">${toys.map((t) => `<button data-c="${t.c.id}" aria-label="Đồ chơi ${t.c.name}">${t.art}</button>`).join('')}</div>
       <div class="baskets">${cols.map((c) => `<div class="basket" data-b="${c.id}" role="img" aria-label="Giỏ ${c.name}"><div class="in"></div>${BASKET(c.hex)}</div>`).join('')}</div>`;
-    speak('Mình bỏ đồ chơi vào giỏ cùng màu nào!');
+    speakL('Mình bỏ đồ chơi vào giỏ cùng màu nào!', 'Put the toys in the basket with the same color!');
   };
-  repeatFn = () => speak('Mình bỏ đồ chơi vào giỏ cùng màu nào!');
+  repeatFn = () => speakL('Mình bỏ đồ chơi vào giỏ cùng màu nào!', 'Put the toys in the basket with the same color!');
   body.onclick = (e) => {
     const b = e.target.closest('.toys [data-c]'); if (!b || b.dataset.gone) return;
     b.dataset.gone = '1';
@@ -971,10 +1033,10 @@ const gSort = () => {
     const r1 = b.getBoundingClientRect(), r2 = bk.getBoundingClientRect();
     b.style.transform = `translate(${r2.left + r2.width / 2 - (r1.left + r1.width / 2)}px, ${r2.top + 20 - (r1.top + r1.height / 2)}px) scale(.35)`;
     b.style.opacity = '0.2';
-    speak(c.name.charAt(0).toUpperCase() + c.name.slice(1) + '!');
+    speakL(cap(c.name) + '!', cap(c.en) + '!');
     setTimeout(() => { b.style.visibility = 'hidden'; const dot = document.createElement('i'); dot.style.background = c.hex; bk.querySelector('.in').appendChild(dot); }, 700);
     left--;
-    if (left === 0) { setTimeout(stillHere(() => { confetti(); speak('Giỏi lắm! Bỏ hết vào giỏ rồi!'); }), 900); setTimeout(stillHere(deal), 4200); }
+    if (left === 0) { setTimeout(stillHere(() => { confetti(); speakL('Giỏi lắm! Bỏ hết vào giỏ rồi!', 'Great job! All in the baskets!'); }), 900); setTimeout(stillHere(deal), 4200); }
   };
   deal();
 };
@@ -985,7 +1047,7 @@ const gColors = () => {
   body.innerHTML = `<div class="grid colors">${COLORS.map((c) =>
     `<button class="tile" data-id="${c.id}" aria-label="${c.name}" style="background:${c.hex}"></button>`).join('')}</div>`;
   let target = COLORS[Math.floor(Math.random() * COLORS.length)];
-  const ask = () => speak(S.name + ' ơi, chạm vào ' + target.name.toLowerCase() + ' nào!');
+  const ask = () => speakL(S.name + ' ơi, chạm vào ' + target.name.toLowerCase() + ' nào!', 'Touch ' + target.en + '!');
   repeatFn = ask; ask();
   body.querySelector('.grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-id]'); if (!b || tooFast()) return;
@@ -993,12 +1055,12 @@ const gColors = () => {
     b.classList.add('sel'); pulse(b, 'bounce');
     const c = COLORS.find((x) => x.id === b.dataset.id);
     if (c.id === target.id) {
-      speak('Đúng rồi! ' + c.name + '! Giỏi lắm!'); confetti();
+      speakL('Đúng rồi! ' + c.name + '! Giỏi lắm!', 'Yes! ' + cap(c.en) + '! Good job!'); confetti();
       const others = COLORS.filter((x) => x.id !== target.id);
       target = others[Math.floor(Math.random() * others.length)];
       setTimeout(() => { if (current === 'game' && repeatFn === ask) ask(); }, 2600);
     } else {
-      speak('Đây là ' + c.name.toLowerCase() + '.');
+      speakL('Đây là ' + c.name.toLowerCase() + '.', 'This is ' + c.en + '.');
     }
   });
 };
@@ -1013,15 +1075,15 @@ const gCount = () => {
       `<button data-i="${i}" aria-label="${kind.name} ${i}" style="opacity:${i <= n ? 1 : .35};transform:scale(${i === n ? 1.12 : 1})">${COUNT_ICONS[kind.id]}</button>`).join('')}</div>
       <div class="bignum"><b aria-live="polite">${n || ''}</b><div class="stars">${n >= max ? STAR + STAR + STAR : ''}</div></div>`;
   };
-  const intro = () => speak('Mình cùng đếm ' + kind.name + ' nào!');
-  draw(); intro(); repeatFn = () => (n ? speak(NUMS[n]) : intro());
+  const intro = () => speakL('Mình cùng đếm ' + kind.name + ' nào!', "Let's count the " + kind.en + '!');
+  draw(); intro(); repeatFn = () => (n ? speakL(NUMS[n], NUMS_EN[n]) : intro());
   body.onclick = (e) => {
     if (!e.target.closest('[data-i]') || tooFast()) return;
     if (n >= max) return;
     n++; draw();
-    if (n < max) speak(NUMS[n]);
+    if (n < max) speakL(NUMS[n], NUMS_EN[n]);
     else {
-      speak(NUMS[max] + '! Có ' + NUMS[max].toLowerCase() + ' ' + kind.name + '. Giỏi lắm, ' + S.name + '!'); confetti();
+      speakL(NUMS[max] + '! Có ' + NUMS[max].toLowerCase() + ' ' + kind.name + '. Giỏi lắm, ' + S.name + '!', NUMS_EN[max] + '! ' + NUMS_EN[max] + ' ' + kind.en + '! Good job!'); confetti();
       setTimeout(() => {
         if (current !== 'game' || !body.querySelector('.count-box')) return;
         kind = COUNT_KINDS[(COUNT_KINDS.indexOf(kind) + 1) % COUNT_KINDS.length]; n = 0; draw(); intro();
@@ -1037,27 +1099,27 @@ const gBody = () => {
   body.innerHTML = `<div class="body-wrap">${KID}</div>`;
   if (S.mode === 'find') {
     const keys = Object.keys(PARTS); let target = null;
-    const ask = () => speak(PARTS[target] + ' của em bé đâu rồi?');
+    const ask = () => speakL(PARTS[target] + ' của em bé đâu rồi?', 'Touch the ' + PARTS_EN[target] + '!');
     const next = () => { newRound(); target = shuffle(keys.filter((k) => k !== target))[0]; for (const x of body.querySelectorAll('.part.lit')) x.classList.remove('lit'); repeatFn = ask; ask(); };
     body.querySelector('svg').addEventListener('click', (e) => {
       const p = e.target.closest('.part'); if (!p || tooFast()) return;
       for (const x of body.querySelectorAll('.part.lit')) x.classList.remove('lit');
       p.classList.add('lit');
-      if (p.dataset.part === target) { speak('Đúng rồi! ' + PARTS[target] + '! Giỏi lắm!'); confetti(); setTimeout(stillHere(next), 2800); }
-      else speak('Đây là ' + PARTS[p.dataset.part].toLowerCase() + '.');
+      if (p.dataset.part === target) { speakL('Đúng rồi! ' + PARTS[target] + '! Giỏi lắm!', 'Yes! ' + cap(PARTS_EN[target]) + '! Good job!'); confetti(); setTimeout(stillHere(next), 2800); }
+      else speakL('Đây là ' + PARTS[p.dataset.part].toLowerCase() + '.', cap(PARTS_EN[p.dataset.part]) + '.');
     });
     next();
     return;
   }
-  const intro = () => speak(S.name + ' ơi, chạm vào em bé nào!');
+  const intro = () => speakL(S.name + ' ơi, chạm vào em bé nào!', 'Touch the baby!');
   repeatFn = intro; intro();
   body.querySelector('svg').addEventListener('click', (e) => {
     const p = e.target.closest('.part'); if (!p || tooFast()) return;
     for (const x of body.querySelectorAll('.part.lit')) x.classList.remove('lit');
     p.classList.add('lit');
-    const t = PARTS[p.dataset.part];
-    speak('Đây là ' + t.toLowerCase() + '.');
-    repeatFn = () => speak('Đây là ' + t.toLowerCase() + '.');
+    const t = PARTS[p.dataset.part], te = PARTS_EN[p.dataset.part];
+    speakL('Đây là ' + t.toLowerCase() + '.', cap(te) + '!');
+    repeatFn = () => speakL('Đây là ' + t.toLowerCase() + '.', cap(te) + '!');
   });
 };
 
@@ -1086,6 +1148,9 @@ const renderParent = async () => {
   $('remainNote').textContent = 'Lần chơi này còn ' + Math.ceil(remain / 60) + ' phút.';
   $('segRate').innerHTML = [['slow','Chậm'],['normal','Vừa']].map(([k,l]) => `<button type="button" data-rate="${k}" aria-pressed="${S.rate === k}">${l}</button>`).join('');
   $('kidName').value = S.name;
+  $('segLang').innerHTML = [['vi','Tiếng Việt'],['bi','Song ngữ'],['en','Tiếng Anh']].map(([k,l]) => `<button type="button" data-lang="${k}" aria-pressed="${S.lang === k}">${l}</button>`).join('');
+  $('enNote').textContent = S.lang === 'vi' ? 'Song ngữ: "Con mèo… Cat!". Tiếng Anh: "Cat!".' : (enVoice ? 'Giọng tiếng Anh: ' + enVoice.name + '.' : 'Chưa thấy giọng tiếng Anh trên máy; bấm Nghe thử để kiểm tra.');
+  $('verNote').textContent = 'Phiên bản ' + APP_VERSION;
   $('segMode').innerHTML = [['listen','Nghe tên'],['find','Tìm hình']].map(([k,l]) => `<button type="button" data-mode="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
   $('segCount').innerHTML = [3,5].map((k) => `<button type="button" data-count="${k}" aria-pressed="${S.countTo === k}">${k}</button>`).join('');
   $('segPairs').innerHTML = [[2,'4 thẻ'],[3,'6 thẻ']].map(([k,l]) => `<button type="button" data-pairs="${k}" aria-pressed="${S.pairs === k}">${l}</button>`).join('');
@@ -1116,6 +1181,7 @@ $('parent').addEventListener('click', async (e) => {
   if (t.dataset.min) { S.minutes = +t.dataset.min; remain = S.minutes * 60; saveS(); renderParent(); }
   else if (t.dataset.rate) { S.rate = t.dataset.rate; saveS(); renderParent(); }
   else if (t.dataset.mode) { S.mode = t.dataset.mode; saveS(); renderParent(); }
+  else if (t.dataset.lang) { S.lang = t.dataset.lang; saveS(); renderParent(); if (S.lang !== 'vi') speakL('Con mèo.', 'Cat!'); }
   else if (t.dataset.count) { S.countTo = +t.dataset.count; saveS(); renderParent(); }
   else if (t.dataset.pairs) { S.pairs = +t.dataset.pairs; saveS(); renderParent(); }
   else if (t.dataset.rec) { openRec(t.dataset.rec, t.dataset.name); }
@@ -1137,7 +1203,7 @@ $('testVoice').addEventListener('click', () => {
   st.className = 'status'; st.textContent = 'Đang thử…';
   const c = ac(); const m = out(); if (c && m) { try { m.gain.setValueAtTime(1, c.currentTime); } catch (err) {} }
   tone(659.25); setTimeout(() => tone(783.99), 220);
-  setTimeout(() => speak('Xin chào ' + S.name + '! Mình cùng chơi nhé!', () => { started = true; }), 700);
+  setTimeout(() => { speak('Xin chào ' + S.name + '! Mình cùng chơi nhé!', () => { started = true; }); if (S.lang !== 'vi') setTimeout(() => say('Hello ' + S.name + "! Let's play!", null, 'en'), 200); }, 700);
   setTimeout(() => {
     const voice = started ? 'Giọng đọc: chạy bình thường.' : (inFrame
       ? 'Giọng đọc: không chạy. Game đang mở bên trong Claude, nơi âm thanh có thể bị chặn: hãy mở bằng link GitHub trong Safari.'
@@ -1176,16 +1242,122 @@ $('addForm').addEventListener('submit', async (e) => {
   const kind = $('addKind').value;
   await putMedia('photo:' + id, photo);
   if (audio) await putMedia('voice:' + id, audio);
-  await putItem({id, kind, name, sound: (kind === 'animals' || kind === 'vehicles') ? $('addSound').value.trim() : ''});
+  await putItem({id, kind, name, en: $('addEn').value.trim(), sound: (kind === 'animals' || kind === 'vehicles') ? $('addSound').value.trim() : ''});
   e.target.reset(); pendingAudio = null; $('addRecNote').textContent = ''; $('addSoundWrap').style.display = ''; $('addNameLabel').textContent = 'Tên gọi (ví dụ: Con mèo Mướp)'; $('addAudioLabel').textContent = 'Giọng ba mẹ (không bắt buộc)'; $('addRecBtn').textContent = 'Ghi âm giọng ba mẹ';
   $('addNote').textContent = 'Đã thêm "' + name + '" vào ' + {animals:'Con gì đây?', vehicles:'Xe cộ', fruits:'Trái cây', objects:'Đồ vật', family:'Gia đình', songs:'Bài hát'}[kind] + '.';
   await loadCustom(); renderParent();
 });
 
+
+/* ---------- SAO LƯU / KHÔI PHỤC ---------- */
+const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+const dataURLToBlob = (d) => {
+  const m = /^data:([^,]*?)(;base64)?,([\s\S]*)$/.exec(String(d)); if (!m) return null;
+  const bin = m[2] ? atob(m[3]) : decodeURIComponent(m[3]);
+  const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return new Blob([a], {type:m[1] || 'application/octet-stream'});
+};
+const allMediaKeys = () => new Promise((res) => {
+  if (!dbOk) return res([...mem.media.keys()]);
+  try { const r = db.transaction('media').objectStore('media').getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); }
+});
+const clearStores = async () => {
+  if (!dbOk) { mem.media.clear(); mem.items = []; return; }
+  await tx('media', 'readwrite', (st) => st.clear()); await tx('items', 'readwrite', (st) => st.clear());
+};
+const KINDS = ['animals', 'objects', 'vehicles', 'fruits', 'family', 'songs'];
+const cleanSettings = (x) => {
+  const o = {}; if (!x || typeof x !== 'object') return o;
+  if ([5, 10, 15].includes(x.minutes)) o.minutes = x.minutes;
+  if (['slow', 'normal'].includes(x.rate)) o.rate = x.rate;
+  if (typeof x.name === 'string' && x.name.trim()) o.name = x.name.trim().slice(0, 20);
+  if (['listen', 'find'].includes(x.mode)) o.mode = x.mode;
+  if ([3, 5].includes(x.countTo)) o.countTo = x.countTo;
+  if ([2, 3].includes(x.pairs)) o.pairs = x.pairs;
+  if (typeof x.land === 'boolean') o.land = x.land;
+  if (['vi', 'bi', 'en'].includes(x.lang)) o.lang = x.lang;
+  if (x.enabled && typeof x.enabled === 'object') { o.enabled = {...S.enabled}; for (const g of GAMES) if (typeof x.enabled[g.id] === 'boolean') o.enabled[g.id] = x.enabled[g.id]; }
+  return o;
+};
+const cleanItem = (x) => {
+  if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !/^c[a-z0-9]{1,20}$/.test(x.id) || !KINDS.includes(x.kind) || typeof x.name !== 'string' || !x.name.trim()) return null;
+  const str = (v) => typeof v === 'string' ? v.trim().slice(0, 30) : '';
+  return {id:x.id, kind:x.kind, name:str(x.name), en:str(x.en), sound:str(x.sound)};
+};
+let backupFile = null, restoreData = null;
+const bnote = (t, bad) => { const el = $('backupNote'); el.className = 'note' + (bad ? ' bad' : ''); el.textContent = t; };
+const fmtMB = (n) => (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + ' MB';
+$('backupBtn').addEventListener('click', async () => {
+  $('backupSave').hidden = true; $('restoreGo').hidden = true;
+  if (inFrame) { bnote('Bản trong Claude không cho tải file về. Hãy mở game bằng link GitHub trong Safari để sao lưu.', true); return; }
+  bnote('Đang gom dữ liệu…');
+  try {
+    const media = {};
+    for (const k of await allMediaKeys()) { const b = await getMedia(k); if (b) media[k] = await blobToDataURL(b); }
+    const data = {app:'choi-cung-sam', format:1, version:APP_VERSION, date:new Date().toISOString(), settings:S, items:custom, media};
+    const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+    const name = 'choi-cung-sam-sao-luu-' + data.date.slice(0, 10) + '.json';
+    backupFile = {blob, name};
+    bnote('Đã gom ' + custom.length + ' mục và ' + Object.keys(media).length + ' file ảnh/âm thanh (' + fmtMB(blob.size) + '). Bấm "Lưu file sao lưu", rồi chọn "Lưu vào Tệp".');
+    $('backupSave').hidden = false;
+  } catch (e) { bnote('Không gom được dữ liệu: ' + e.message, true); }
+});
+$('backupSave').addEventListener('click', async () => {
+  if (!backupFile) return;
+  const {blob, name} = backupFile;
+  try {
+    const file = new File([blob], name, {type:'application/json'});
+    if (navigator.canShare && navigator.canShare({files:[file]})) {
+      await navigator.share({files:[file], title:'Sao lưu Chơi cùng Sam'});
+      bnote('Xong. Nếu đã chọn "Lưu vào Tệp", file nằm trong app Tệp với tên ' + name + '.');
+      $('backupSave').hidden = true; return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') { bnote('Đã hủy. Bấm "Lưu file sao lưu" để thử lại.'); return; } }
+  try {
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    bnote('Đã tải file ' + name + '. Trên iPhone, file nằm trong app Tệp › Tải về.');
+    $('backupSave').hidden = true;
+  } catch (e) { bnote('Không lưu được file: ' + e.message, true); }
+});
+$('restoreFile').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  $('restoreGo').hidden = true; $('backupSave').hidden = true; restoreData = null;
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'choi-cung-sam' || !Array.isArray(d.items) || typeof d.media !== 'object') throw new Error('Đây không phải file sao lưu của Chơi cùng Sam.');
+    restoreData = d;
+    bnote('File sao lưu ngày ' + String(d.date || '').slice(0, 10) + ': ' + d.items.length + ' mục, ' + Object.keys(d.media || {}).length + ' file ảnh/âm thanh. Khôi phục sẽ thay toàn bộ dữ liệu hiện tại trên máy này.');
+    $('restoreGo').hidden = false;
+  } catch (err) { bnote('Không đọc được file: ' + err.message, true); }
+});
+$('restoreGo').addEventListener('click', async () => {
+  const d = restoreData; if (!d) return;
+  $('restoreGo').hidden = true; bnote('Đang khôi phục…');
+  try {
+    await clearStores();
+    let nItems = 0, nMedia = 0;
+    for (const x of d.items) { const it = cleanItem(x); if (it) { await putItem(it); nItems++; } }
+    for (const [k, v] of Object.entries(d.media || {})) {
+      if (!/^(photo|voice):[A-Za-z0-9_-]{1,30}$/.test(k)) continue;
+      const b = dataURLToBlob(v); if (b) { await putMedia(k, b); nMedia++; }
+    }
+    Object.assign(S, cleanSettings(d.settings)); saveS();
+    for (const id of Object.keys(photoUrls)) { URL.revokeObjectURL(photoUrls[id]); delete photoUrls[id]; }
+    for (const id of Object.keys(songUrls)) { URL.revokeObjectURL(songUrls[id]); delete songUrls[id]; }
+    remain = S.minutes * 60;
+    await loadCustom(); await loadVoiceKeys(); await renderParent();
+    bnote('Đã khôi phục ' + nItems + ' mục và ' + nMedia + ' file ảnh/âm thanh.');
+  } catch (err) { bnote('Khôi phục bị lỗi: ' + err.message, true); }
+  restoreData = null;
+});
+
 /* ---------- KHỞI ĐỘNG ---------- */
 if (synth) { pickVoice(); try { synth.onvoiceschanged = pickVoice; } catch (e) {} }
 renderHome();
-if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then((r) => { try { r.update(); } catch (e) {} }).catch(() => {}); } catch (e) {} }
 openDB().then(async () => { await loadCustom(); await loadVoiceKeys(); if (current === 'home') renderHome(); });
 }
 </script>
