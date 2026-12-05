@@ -62,13 +62,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .card2 svg{width:80%;pointer-events:none}
 .card2.open{background:#fff;box-shadow:0 6px 0 #DCD3F7}
 .card2.done{background:#fff;box-shadow:0 6px 0 #BFE8D0;outline:5px solid #4CC38A;outline-offset:-5px}
-.xylo{flex:1;display:flex;gap:10px;align-items:center;justify-content:center;min-height:0}
+.xylo{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:0}
 .xylo button{flex:1;border-radius:18px;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .12s}
 .xylo button:active,.xylo button.hit{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
 .drum{flex:none;align-self:center;width:min(62vw,240px);height:min(62vw,240px);border-radius:50%;background:radial-gradient(circle at 50% 45%,#FFF6E0 0 52%,#F2B600 53% 60%,#E5484D 61%);box-shadow:0 8px 0 #B8323A;transition:transform .1s}
 .drum.hit{transform:scale(.94)}
 .note-fly{position:fixed;font-size:0;pointer-events:none;animation:notefly 1s ease-out forwards;z-index:4}
 @keyframes notefly{to{transform:translateY(-120px) rotate(20deg);opacity:0}}
+.songbar{display:flex;gap:6px;justify-content:center;flex:none;flex-wrap:wrap}
+.songbar button{width:48px;height:48px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(31,42,68,.1)}
+.songbar svg{width:36px;height:36px;pointer-events:none}
+.songbar button[aria-pressed=true]{outline:4px solid var(--accent);outline-offset:-1px}
+.xylo button.next{outline:5px solid #fff;outline-offset:-8px;animation:bob .55s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-12px)}}
+.tile.playing{border-color:var(--accent)}
+.tile.playing svg,.tile.playing img{animation:dance .5s ease-in-out infinite alternate}
+@keyframes dance{from{transform:rotate(-7deg) translateY(0)}to{transform:rotate(7deg) translateY(-10px)}}
+.stopbtn{flex:none;align-self:center;width:88px;height:88px;border-radius:44px;background:#E5484D;box-shadow:0 6px 0 #B8323A;display:flex;align-items:center;justify-content:center}
 .toys{flex:1;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:16px;min-height:0}
 .toys button{width:96px;height:96px;transition:transform .7s cubic-bezier(.5,-.3,.6,1),opacity .7s}
 .toys svg,.basket svg{width:100%;height:100%;pointer-events:none}
@@ -212,11 +222,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   <div class="card">
     <h2>Thêm con vật hoặc đồ vật mới</h2>
     <form id="addForm">
-      <div class="field"><label for="addKind">Loại</label><select id="addKind"><option value="animals">Con vật</option><option value="vehicles">Xe cộ</option><option value="fruits">Trái cây</option><option value="objects">Đồ vật</option><option value="family">Gia đình (ảnh ba, mẹ, ông, bà…)</option></select></div>
+      <div class="field"><label for="addKind">Loại</label><select id="addKind"><option value="animals">Con vật</option><option value="vehicles">Xe cộ</option><option value="fruits">Trái cây</option><option value="objects">Đồ vật</option><option value="family">Gia đình (ảnh ba, mẹ, ông, bà…)</option><option value="songs">Bài hát (ba mẹ hát hoặc file nhạc)</option></select></div>
       <div class="field"><label for="addName" id="addNameLabel">Tên gọi (ví dụ: Con mèo Mướp)</label><input id="addName" required maxlength="30" autocomplete="off"></div>
       <div class="field" id="addSoundWrap"><label for="addSound">Tiếng kêu (không bắt buộc)</label><input id="addSound" maxlength="30" autocomplete="off" placeholder="Meo meo!"></div>
       <div class="field"><label for="addPhoto">Ảnh (chụp hoặc chọn từ thư viện)</label><input id="addPhoto" type="file" accept="image/*" required></div>
-      <div class="field"><span>Giọng ba mẹ (không bắt buộc)</span>
+      <div class="field"><span id="addAudioLabel">Giọng ba mẹ (không bắt buộc)</span>
         <button class="btn" type="button" id="addRecBtn" style="width:100%">Ghi âm giọng ba mẹ</button>
         <span class="note" id="addRecNote" style="margin:0"></span>
         <label for="addAudio" class="note" style="margin:4px 0 0">Hoặc chọn file ghi âm có sẵn:</label><input id="addAudio" type="file" accept="audio/*"></div>
@@ -235,7 +245,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 <div class="rec" id="rec" hidden role="dialog" aria-modal="true" aria-labelledby="recTitle">
   <div class="rec-card">
     <h2 id="recTitle" style="margin:0;font-size:20px"></h2>
-    <p class="note" style="margin:0">Bấm nút đỏ rồi đọc tên thật rõ. Tối đa 5 giây.</p>
+    <p class="note" style="margin:0" id="recHint">Bấm nút đỏ rồi đọc tên thật rõ. Tối đa 5 giây.</p>
     <button class="recbtn" id="recBtn" type="button" aria-label="Bắt đầu ghi âm"></button>
     <div id="recTime" style="font-weight:700;font-size:18px" aria-live="polite">0 / 5 giây</div>
     <div class="rec-acts">
@@ -332,6 +342,7 @@ const ICONS = {
   body:'<svg viewBox="0 0 100 100"><path d="M20 42 Q20 12 50 12 Q80 12 80 42 Q70 26 50 26 Q30 26 20 42 Z" fill="#3A2A20"/><circle cx="50" cy="52" r="30" fill="#FFD8B8"/><circle cx="20" cy="54" r="6" fill="#FFC79E"/><circle cx="80" cy="54" r="6" fill="#FFC79E"/><circle cx="39" cy="50" r="4" fill="#1F2A44"/><circle cx="61" cy="50" r="4" fill="#1F2A44"/><circle cx="33" cy="62" r="5" fill="#FFAFA0"/><circle cx="67" cy="62" r="5" fill="#FFAFA0"/><path d="M42 66 Q50 73 58 66" stroke="#C2410C" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>',
   objects:O.ly,
   vehicles:V.oto, fruits:F.chuoi,
+  songs:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="#FFC93C"/><path d="M42 68V30l26-6v34" stroke="#1F2A44" stroke-width="6" fill="none" stroke-linejoin="round"/><circle cx="36" cy="68" r="9" fill="#1F2A44"/><circle cx="62" cy="60" r="9" fill="#1F2A44"/></svg>',
   family:'<svg viewBox="0 0 100 100"><circle cx="32" cy="30" r="13" fill="#FFD8B8"/><path d="M19 28 Q20 14 32 14 Q44 14 45 28 Q38 20 32 20 Q26 20 19 28 Z" fill="#3A2A20"/><rect x="18" y="46" width="28" height="40" rx="12" fill="#2F6FDB"/><circle cx="68" cy="30" r="13" fill="#FFD8B8"/><path d="M54 34 Q52 12 68 14 Q84 12 82 34 Q80 22 68 20 Q56 22 54 34 Z" fill="#3A2A20"/><rect x="54" y="46" width="28" height="40" rx="12" fill="#F2558B"/><circle cx="50" cy="62" r="9" fill="#FFD8B8"/><rect x="42" y="72" width="16" height="18" rx="7" fill="#FFC93C"/></svg>',
   music:'<svg viewBox="0 0 100 100"><rect x="10" y="20" width="14" height="64" rx="5" fill="#E5484D"/><rect x="27" y="26" width="14" height="52" rx="5" fill="#F2711C"/><rect x="44" y="32" width="14" height="40" rx="5" fill="#F2B600"/><rect x="61" y="38" width="14" height="28" rx="5" fill="#2E9E62"/><rect x="78" y="44" width="14" height="16" rx="5" fill="#2F6FDB"/><path d="M22 92 L84 72" stroke="#8B5A3C" stroke-width="5" stroke-linecap="round"/><circle cx="87" cy="71" r="6" fill="#8B5A3C"/></svg>',
   memory:'<svg viewBox="0 0 100 100"><rect x="10" y="18" width="38" height="56" rx="8" fill="#8B5CF6" transform="rotate(-8 29 46)"/><circle cx="29" cy="46" r="8" fill="#B79BFA"/><rect x="52" y="26" width="38" height="56" rx="8" fill="#fff" stroke="#CFC4F5" stroke-width="3" transform="rotate(8 71 54)"/><path d="M71 40 l4 9 10 1 -7.5 6.5 2.2 9.8 -8.7-5 -8.7 5 2.2-9.8 -7.5-6.5 10-1z" fill="#FFC93C"/></svg>',
@@ -351,6 +362,7 @@ const GAMES = [
   {id:'fruits', title:'Trái cây', bg:'#FFEBC7', sh:'#F2D18C', screen:'#FFF8EA'},
   {id:'family', title:'Gia đình', bg:'#F1E4FF', sh:'#D9C6F5', screen:'#F8F2FF'},
   {id:'music', title:'Âm nhạc', bg:'#D7F3F0', sh:'#A9E0D9', screen:'#EAFAF8'},
+  {id:'songs', title:'Bài hát', bg:'#FFF4C2', sh:'#F0DC8A', screen:'#FFFBEA'},
   {id:'memory', title:'Lật thẻ', bg:'#E6E9F5', sh:'#C8CEE4', screen:'#F2F4FA'},
   {id:'shadow', title:'Tìm cái bóng', bg:'#FFF0D6', sh:'#F0D3A0', screen:'#FFF8EC'},
   {id:'sort', title:'Bỏ vào giỏ', bg:'#E2F5D9', sh:'#BEE3AE', screen:'#F1FBEC'}
@@ -391,7 +403,7 @@ const NUMS = ['Không','Một','Hai','Ba','Bốn','Năm'];
 const COUNT_KINDS = [{id:'tao',name:'quả táo'},{id:'bong',name:'quả bóng'},{id:'sao',name:'ngôi sao'}];
 
 /* ---------- LƯU TRỮ ---------- */
-const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, enabled:{animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
+const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem('ccs-settings'); if (raw) { const p = JSON.parse(raw); S = Object.assign(S, p); S.enabled = Object.assign({}, DEF.enabled, p.enabled || {}); } } catch (e) {}
 const saveS = () => { try { localStorage.setItem('ccs-settings', JSON.stringify(S)); } catch (e) {} };
@@ -494,11 +506,13 @@ const recUI = (state) => {
   b.setAttribute('aria-label', state === 'rec' ? 'Dừng ghi âm' : (state === 'done' ? 'Ghi lại' : 'Bắt đầu ghi âm'));
   $('recPlay').disabled = $('recSave').disabled = state !== 'done';
 };
-const openRec = (target, name) => {
+const openRec = (target, name, max) => {
+  R.max = max || 5;
+  $('recHint').textContent = R.max > 5 ? 'Bấm nút đỏ rồi hát. Tối đa 2 phút, bấm lại để dừng.' : 'Bấm nút đỏ rồi đọc tên thật rõ. Tối đa 5 giây.';
   stopAll();
   Object.assign(R, {target, blob:null, sec:0});
   $('recTitle').textContent = 'Ghi âm: ' + name;
-  $('recTime').textContent = '0 / 5 giây'; $('recNote').textContent = '';
+  $('recTime').textContent = '0 / ' + R.max + ' giây'; $('recNote').textContent = '';
   recUI('idle'); $('rec').hidden = false; $('recBtn').focus();
 };
 const closeRec = () => { stopRec(true); $('rec').hidden = true; };
@@ -527,7 +541,7 @@ const startRec = async () => {
     recUI('done');
   };
   R.mr.start(); R.sec = 0; recUI('rec');
-  R.timer = setInterval(() => { R.sec++; $('recTime').textContent = R.sec + ' / 5 giây'; if (R.sec >= 5) stopRec(false); }, 1000);
+  R.timer = setInterval(() => { R.sec++; $('recTime').textContent = R.sec + ' / ' + R.max + ' giây'; if (R.sec >= R.max) stopRec(false); }, 1000);
 };
 $('recBtn').addEventListener('click', () => { if (R.mr && R.mr.state === 'recording') stopRec(false); else startRec(); });
 $('recPlay').addEventListener('click', async () => { if (!R.blob) return; stopAll(); try { player = new Audio(URL.createObjectURL(R.blob)); await player.play(); } catch (e) { $('recNote').textContent = 'Không phát lại được. Kiểm tra nút tắt tiếng của máy.'; } });
@@ -548,7 +562,7 @@ const tick = () => {
   remain = Math.max(0, remain - 1);
   todaySec++; if (todaySec % 10 === 0) { try { localStorage.setItem(todayKey(), todaySec); } catch (e) {} }
   $('timeFill').style.width = (100 * remain / (S.minutes * 60)) + '%';
-  if (remain === 0) { show('timeup'); speak(S.name + ' giỏi lắm! Mình cho mắt nghỉ một chút, rồi đi chơi với ba mẹ nhé!'); }
+  if (remain === 0) { const playing = !!SONG.id; stopSong(true); show('timeup'); setTimeout(() => speak(S.name + ' giỏi lắm! Mình cho mắt nghỉ một chút, rồi đi chơi với ba mẹ nhé!'), playing ? 2000 : 0); }
 };
 const ticker = setInterval(tick, 1000);
 
@@ -573,7 +587,7 @@ $('homeGrid').addEventListener('click', (e) => {
   if (remain === 0) { show('timeup'); return; }
   openGame(b.dataset.game);
 });
-$('homeBtn').addEventListener('click', () => { stopAll(); newRound(); $('gameBody').onclick = null; $('gameBody').onpointerdown = null; show('home'); });
+$('homeBtn').addEventListener('click', () => { stopAll(); stopSong(); newRound(); $('gameBody').onclick = null; $('gameBody').onpointerdown = null; show('home'); });
 
 let repeatFn = null;
 $('repeatBtn').addEventListener('click', () => { if (repeatFn) repeatFn(); });
@@ -593,7 +607,7 @@ const openGame = (id) => {
   $('gameIcon').innerHTML = ICONS[id].replace('<svg ', '<svg width="52" height="52" aria-hidden="true" ');
   show('game');
   $('gameBody').onclick = null; $('gameBody').onpointerdown = null;
-  ({animals:gAnimals, colors:gColors, count:gCount, shapes:gShapes, body:gBody, objects:gObjects, vehicles:gVehicles, fruits:gFruits, family:gFamily, music:gMusic, memory:gMemory, shadow:gShadow, sort:gSort})[id](g);
+  ({animals:gAnimals, colors:gColors, count:gCount, shapes:gShapes, body:gBody, objects:gObjects, vehicles:gVehicles, fruits:gFruits, family:gFamily, music:gMusic, songs:gSongs, memory:gMemory, shadow:gShadow, sort:gSort})[id](g);
 };
 
 /* --- Lưới chạm chung (con vật, đồ vật, hình khối) --- */
@@ -670,48 +684,159 @@ const ac = () => {
   } catch (e) { actx = null; }
   return actx;
 };
-const tone = (f) => {
-  const c = ac(); if (!c) return;
-  const t = c.currentTime;
-  for (const [mult, vol, type] of [[1, .45, 'triangle'], [4, .08, 'sine']]) {
+let master = null;
+const out = () => { const c = ac(); if (!c) return null; if (!master) { master = c.createGain(); master.gain.value = 1; master.connect(c.destination); } return master; };
+const tone = (f, when, len, vol, wave) => {
+  const c = ac(), o0 = out(); if (!c || !o0) return [];
+  const t = when || c.currentTime, L = len || 1.3, V = vol || .45;
+  const made = [];
+  for (const [mult, v, type] of [[1, V, wave || 'triangle'], [4, V * .18, 'sine']]) {
     const o = c.createOscillator(), gn = c.createGain();
     o.type = type; o.frequency.value = f * mult;
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + 0.008); gn.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
-    o.connect(gn); gn.connect(c.destination); o.start(t); o.stop(t + 1.4);
+    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(v, t + 0.01); gn.gain.exponentialRampToValueAtTime(0.0001, t + L);
+    o.connect(gn); gn.connect(o0); o.start(t); o.stop(t + L + 0.1); made.push(o);
   }
+  return made;
 };
 const boom = () => {
-  const c = ac(); if (!c) return;
+  const c = ac(), o0 = out(); if (!c || !o0) return;
   const t = c.currentTime;
   const o = c.createOscillator(), gn = c.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.35);
   gn.gain.setValueAtTime(0.9, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-  o.connect(gn); gn.connect(c.destination); o.start(t); o.stop(t + 0.55);
+  o.connect(gn); gn.connect(o0); o.start(t); o.stop(t + 0.55);
   const len = Math.floor(c.sampleRate * 0.08), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
   const n = c.createBufferSource(), ng = c.createGain(); n.buffer = buf; ng.gain.value = 0.35;
-  n.connect(ng); ng.connect(c.destination); n.start(t);
+  n.connect(ng); ng.connect(o0); n.start(t);
 };
 const flyNote = (x, y) => {
   const el = document.createElement('div'); el.className = 'note-fly'; el.innerHTML = NOTE;
   el.style.left = (x - 17) + 'px'; el.style.top = (y - 17) + 'px';
   document.body.appendChild(el); setTimeout(() => el.remove(), 1000);
 };
+
+/* --- Bài hát: giai điệu dân gian / cổ điển, nhạc không lời --- */
+const freqOf = (n) => { const m = /^([A-G])(#?)(\d)$/.exec(n); const semi = {C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]] + (m[2] ? 1 : 0); return 440 * Math.pow(2, (12 * (+m[3] + 1) + semi - 69) / 12); };
+const parseSeq = (seq) => seq.trim().split(/\s+/).map((tok) => { const [n, d] = tok.split(':'); return {n, f:freqOf(n), d:d ? +d : 1}; });
+const SONGS = [
+  {id:'s_sao', name:'Ông sao sáng lấp lánh', bpm:104, wave:'triangle',
+   icon:SH.sao.replace('#8B5CF6', '#FFC93C'),
+   seq:'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2'},
+  {id:'s_buom', name:'Kìa con bướm vàng', bpm:116, wave:'triangle',
+   icon:'<svg viewBox="0 0 100 100"><ellipse cx="32" cy="38" rx="22" ry="18" fill="#F2B600"/><ellipse cx="68" cy="38" rx="22" ry="18" fill="#F2B600"/><ellipse cx="34" cy="66" rx="16" ry="14" fill="#F2711C"/><ellipse cx="66" cy="66" rx="16" ry="14" fill="#F2711C"/><circle cx="30" cy="36" r="6" fill="#fff" opacity=".6"/><circle cx="70" cy="36" r="6" fill="#fff" opacity=".6"/><rect x="46" y="28" width="8" height="52" rx="4" fill="#1F2A44"/><path d="M48 30 Q40 14 34 12 M52 30 Q60 14 66 12" stroke="#1F2A44" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+   seq:'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2'},
+  {id:'s_trai', name:'Nông trại vui vẻ', bpm:120, wave:'square',
+   icon:'<svg viewBox="0 0 120 100"><path d="M100 46 Q112 58 106 72" stroke="#BDBDBD" stroke-width="4" fill="none" stroke-linecap="round"/><g fill="#fff" stroke="#CFCFCF" stroke-width="2"><rect x="46" y="62" width="9" height="24" rx="3"/><rect x="58" y="62" width="9" height="24" rx="3"/><rect x="80" y="62" width="9" height="24" rx="3"/><rect x="91" y="62" width="9" height="24" rx="3"/></g><rect x="40" y="38" width="62" height="32" rx="15" fill="#fff" stroke="#CFCFCF" stroke-width="2"/><ellipse cx="60" cy="50" rx="9" ry="7" fill="#2B2B2B"/><ellipse cx="86" cy="58" rx="8" ry="6" fill="#2B2B2B"/><ellipse cx="31" cy="44" rx="15" ry="16" fill="#fff" stroke="#CFCFCF" stroke-width="2"/><ellipse cx="29" cy="56" rx="13" ry="8" fill="#FFB3C1"/><circle cx="30" cy="40" r="3.5" fill="#1F2A44"/><path d="M22 30 Q16 18 24 16 M40 30 Q46 18 38 16" stroke="#E7D3B5" stroke-width="5" fill="none" stroke-linecap="round"/></svg>',
+   seq:'G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3 D4 G4 G4 G4 D4 E4 E4 D4:2 B4 B4 A4 A4 G4:3'},
+  {id:'s_sinhnhat', name:'Mừng sinh nhật', bpm:100, wave:'triangle',
+   icon:'<svg viewBox="0 0 100 100"><rect x="18" y="50" width="64" height="36" rx="8" fill="#F28BA8"/><path d="M18 58 Q26 66 34 58 Q42 66 50 58 Q58 66 66 58 Q74 66 82 58 L82 54 L18 54 Z" fill="#fff"/><rect x="12" y="84" width="76" height="6" rx="3" fill="#C9D3E0"/><g fill="#7CC4FF"><rect x="30" y="32" width="6" height="18" rx="2"/><rect x="47" y="30" width="6" height="20" rx="2"/><rect x="64" y="32" width="6" height="18" rx="2"/></g><g fill="#FFB020"><ellipse cx="33" cy="26" rx="4" ry="6"/><ellipse cx="50" cy="24" rx="4" ry="6"/><ellipse cx="67" cy="26" rx="4" ry="6"/></g></svg>',
+   seq:'G4:0.75 G4:0.25 A4 G4 C5 B4:2 G4:0.75 G4:0.25 A4 G4 D5 C5:2 G4:0.75 G4:0.25 G5 E5 C5 B4 A4:2 F5:0.75 F5:0.25 E5 C5 D5 C5:3'},
+  {id:'s_ru', name:'Ru con ngủ', bpm:84, wave:'sine',
+   icon:'<svg viewBox="0 0 100 100"><path d="M58 12 A40 40 0 1 0 90 66 A32 32 0 0 1 58 12 Z" fill="#FFC93C"/><circle cx="40" cy="52" r="3" fill="#1F2A44"/><path d="M34 64 Q42 70 50 64" stroke="#1F2A44" stroke-width="3" fill="none" stroke-linecap="round"/><g fill="#B79BFA"><circle cx="80" cy="22" r="3.5"/><circle cx="16" cy="18" r="2.5"/><circle cx="90" cy="40" r="2"/></g></svg>',
+   seq:'E4:0.5 E4:0.5 G4:2 E4:0.5 E4:0.5 G4:2 E4:0.5 G4:0.5 C5 B4:1.5 A4:0.5 A4 G4 D4:0.5 E4:0.5 F4 D4 D4:0.5 E4:0.5 F4:2 D4:0.5 F4:0.5 B4:0.5 A4:0.5 G4 B4 C5:3'}
+].map((x) => ({...x, notes:parseSeq(x.seq)}));
+
+const SONG = {id:null, nodes:[], timers:[], audio:null};
+const stopSong = (fade) => {
+  const ids = SONG.timers.splice(0); for (const t of ids) { clearTimeout(t); clearInterval(t); }
+  const nodes = SONG.nodes.splice(0), a = SONG.audio; SONG.audio = null; SONG.id = null;
+  for (const t of document.querySelectorAll('.tile.playing')) t.classList.remove('playing');
+  const kill = () => { for (const o of nodes) { try { o.stop(); } catch (e) {} } if (a) { try { a.pause(); } catch (e) {} } };
+  if (fade && (nodes.length || a)) {
+    const c = ac();
+    if (c && master && nodes.length) { master.gain.cancelScheduledValues(c.currentTime); master.gain.setValueAtTime(master.gain.value, c.currentTime); master.gain.linearRampToValueAtTime(0.0001, c.currentTime + 1.8); }
+    if (a) { const v0 = a.volume; let k = 0; const iv = setInterval(() => { k++; try { a.volume = Math.max(0, v0 * (1 - k / 18)); } catch (e) {} if (k >= 18) clearInterval(iv); }, 100); }
+    setTimeout(() => { kill(); if (master && actx) master.gain.setValueAtTime(1, actx.currentTime); }, 1900);
+  } else kill();
+};
+const playTune = (song, onBeat, onEnd) => {
+  const c = ac(); if (!c || !out()) return;
+  master.gain.cancelScheduledValues(c.currentTime); master.gain.setValueAtTime(1, c.currentTime);
+  const spb = 60 / song.bpm; let t = c.currentTime + 0.12;
+  for (const n of song.notes) {
+    const len = Math.max(0.35, n.d * spb * 0.95);
+    SONG.nodes.push(...tone(n.f, t, len + 0.25, song.wave === 'square' ? .18 : .42, song.wave));
+    SONG.timers.push(setTimeout(onBeat, (t - c.currentTime) * 1000));
+    t += n.d * spb;
+  }
+  SONG.timers.push(setTimeout(onEnd, (t - c.currentTime) * 1000 + 500));
+};
+const songUrls = {};
+const gSongs = async () => {
+  const body = $('gameBody'); newRound();
+  const mine = custom.filter((c) => c.kind === 'songs');
+  for (const c of mine) if (!songUrls[c.id]) { const b = await getMedia('voice:' + c.id); if (b) songUrls[c.id] = URL.createObjectURL(b); }
+  const items = SONGS.map((x) => ({...x, svg:x.icon})).concat(mine.map((c) => ({...c, img:photoUrls[c.id] || '', mine:true})));
+  body.innerHTML = `<div class="grid">${items.map((it) => `<button class="tile" data-id="${esc(it.id)}" aria-label="${esc(it.name)}">${pic(it)}</button>`).join('')}</div>
+    <button class="stopbtn" data-stop="1" aria-label="Dừng nhạc"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="#fff"/></svg></button>`;
+  const intro = () => speak('Bé muốn nghe bài nào?');
+  repeatFn = intro; intro();
+  body.onclick = (e) => {
+    if (e.target.closest('[data-stop]')) { stopSong(); return; }
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    const it = items.find((x) => x.id === b.dataset.id);
+    const same = SONG.id === it.id;
+    stopSong(); try { synth && synth.cancel(); } catch (err) {}
+    if (same) return;
+    SONG.id = it.id; b.classList.add('playing');
+    const beat = () => { const r = b.getBoundingClientRect(); flyNote(r.left + r.width / 2 + (Math.random() * 50 - 25), r.top + 24); };
+    const end = () => { if (SONG.id === it.id) stopSong(); };
+    if (it.mine) {
+      const url = songUrls[it.id]; if (!url) { stopSong(); return; }
+      const a = new Audio(url); SONG.audio = a; a.onended = end;
+      a.play().catch(() => stopSong());
+      SONG.timers.push(setInterval(beat, 650));
+    } else playTune(it, beat, end);
+  };
+};
+
+/* --- Âm nhạc: đàn tự do hoặc đàn theo bài --- */
+const KEYCOLS = ['#E5484D', '#F2711C', '#F2B600', '#2E9E62', '#14A3A3', '#2F6FDB', '#7C4DDB', '#D6409F'];
 const gMusic = () => {
   const body = $('gameBody'); newRound();
-  const keys = [['#E5484D', 523.25, 100], ['#F2711C', 587.33, 90], ['#F2B600', 659.25, 80], ['#2E9E62', 783.99, 70], ['#2F6FDB', 880, 60]];
-  body.innerHTML = `<div class="xylo">${keys.map(([c, f, h], i) => `<button data-f="${f}" aria-label="Phím đàn ${i + 1}" style="background:${c};height:${h}%"></button>`).join('')}</div>
-    <button class="drum" aria-label="Cái trống"></button>`;
-  const intro = () => speak('Mình cùng chơi nhạc nào!');
+  let song = null, idx = 0;
+  const FREE = [523.25, 587.33, 659.25, 783.99, 880].map((f, i) => ({f, n:'', c:KEYCOLS[[0, 1, 2, 3, 5][i]]}));
+  const keysFor = (sg) => {
+    const seen = new Map(); for (const n of sg.notes) if (!seen.has(n.n)) seen.set(n.n, n.f);
+    return [...seen.entries()].sort((a, b) => a[1] - b[1]).map(([n, f], i) => ({n, f, c:KEYCOLS[i % KEYCOLS.length]}));
+  };
+  const render = () => {
+    const keys = song ? keysFor(song) : FREE;
+    const bar = [{id:'', name:'Đàn tự do', icon:ICONS.music}].concat(SONGS);
+    body.innerHTML = `<div class="songbar">${bar.map((x) => `<button type="button" data-song="${x.id}" aria-label="${esc(x.name)}" aria-pressed="${(song ? song.id : '') === x.id}">${x.icon}</button>`).join('')}</div>
+      <div class="xylo">${keys.map((k, i) => `<button data-f="${k.f}" data-n="${k.n}" aria-label="Phím đàn ${i + 1}" style="background:${k.c};height:${Math.round(100 - i * (45 / Math.max(1, keys.length - 1)))}%"></button>`).join('')}</div>
+      <button class="drum" aria-label="Cái trống"></button>`;
+    mark();
+  };
+  const mark = () => {
+    for (const b of body.querySelectorAll('.xylo .next')) b.classList.remove('next');
+    if (!song) return;
+    const k = body.querySelector(`.xylo [data-n="${song.notes[idx].n}"]`); if (k) k.classList.add('next');
+  };
+  const intro = () => speak(song ? 'Gõ theo phím đang nhún nhé!' : 'Mình cùng chơi nhạc nào!');
   repeatFn = intro; intro();
   body.onpointerdown = (e) => {
+    const sb = e.target.closest('[data-song]');
+    if (sb) { song = sb.dataset.song ? SONGS.find((x) => x.id === sb.dataset.song) : null; idx = 0; render(); intro(); return; }
     const k = e.target.closest('[data-f]'), d = e.target.closest('.drum');
     if (!k && !d) return;
-    stopAll();
-    if (k) { tone(+k.dataset.f); pulse(k, 'hit'); }
-    else { boom(); pulse(d, 'hit'); }
+    try { synth && synth.cancel(); } catch (err) {}
     flyNote(e.clientX, e.clientY);
+    if (d) { boom(); pulse(d, 'hit'); return; }
+    if (!song) { tone(+k.dataset.f); pulse(k, 'hit'); return; }
+    const n = song.notes[idx];
+    tone(n.f, 0, Math.max(0.5, n.d * 0.6));
+    const kk = body.querySelector(`.xylo [data-n="${n.n}"]`); if (kk) pulse(kk, 'hit');
+    idx++;
+    if (idx >= song.notes.length) {
+      idx = 0;
+      for (const b of body.querySelectorAll('.xylo .next')) b.classList.remove('next');
+      setTimeout(stillHere(confetti), 300);
+      setTimeout(stillHere(mark), 2200);
+    } else mark();
   };
+  render();
 };
 
 /* --- Lật thẻ tìm 2 hình giống nhau --- */
@@ -930,7 +1055,7 @@ const renderParent = async () => {
     : 'Game đang mở bên trong Claude nên micro bị chặn. Mở bằng link riêng (GitHub Pages) để ghi âm trực tiếp. Tạm thời: ghi bằng app Ghi âm của iPhone, bấm Chia sẻ › Lưu vào Tệp, rồi bấm Chọn file.';
   $('addRecBtn').style.display = canRec ? '' : 'none';
   await loadVoiceKeys();
-  const groups = [['Con vật', ANIMALS], ['Xe cộ', VEHICLES], ['Trái cây', FRUITS], ['Đồ vật', OBJECTS], ['Mục ba mẹ đã thêm', custom]].filter(([, l]) => l.length);
+  const groups = [['Con vật', ANIMALS], ['Xe cộ', VEHICLES], ['Trái cây', FRUITS], ['Đồ vật', OBJECTS], ['Mục ba mẹ đã thêm', custom.filter((c) => c.kind !== 'songs')]].filter(([, l]) => l.length);
   const rowHtml = (r) => {
     const has = voiceKeys.has(r.id);
     return `<div class="row"><span style="font-weight:600">${esc(r.name)} <span class="note" style="margin:0">· ${has ? 'giọng ba mẹ' : 'giọng máy'}</span></span>
@@ -940,7 +1065,7 @@ const renderParent = async () => {
   };
   $('voiceList').innerHTML = groups.map(([t, l]) => `<details style="margin-top:6px"><summary style="min-height:40px;display:flex;align-items:center;font-weight:700;cursor:pointer">${t} (${l.length})</summary>${l.map(rowHtml).join('')}</details>`).join('');
   $('customList').innerHTML = custom.length ? custom.map((c) => `<div class="row"><span style="display:flex;align-items:center;gap:10px;font-weight:600">${photoUrls[c.id] ? `<img src="${photoUrls[c.id]}" alt="" style="width:40px;height:40px;border-radius:10px;object-fit:cover">` : ''}${esc(c.name)}</span>
-      <span class="acts"><button class="btn warn" type="button" data-del="${esc(c.id)}">Xóa</button></span></div>`).join('') : '<p class="note" style="margin:0">Chưa có mục nào.</p>';
+      <span class="acts">${c.kind === 'songs' ? `<button class="btn" type="button" data-play="${esc(c.id)}">Nghe</button>` : ''}<button class="btn warn" type="button" data-del="${esc(c.id)}">Xóa</button></span></div>`).join('') : '<p class="note" style="margin:0">Chưa có mục nào.</p>';
   $('storeNote').textContent = dbOk ? 'Ảnh và giọng được lưu ngay trên điện thoại này, không gửi đi đâu. Xóa dữ liệu trình duyệt thì sẽ mất.' : 'Trình duyệt không cho lưu lâu dài: mục thêm mới sẽ mất khi đóng trang.';
 };
 $('parentBack').addEventListener('click', () => show(remain === 0 ? 'timeup' : 'home'));
@@ -958,6 +1083,7 @@ $('parent').addEventListener('click', async (e) => {
     if (t.dataset.armed !== '1') { t.dataset.armed = '1'; t.textContent = 'Bấm lần nữa để xóa'; return; }
     const id = t.dataset.del; await delItem(id); await delMedia('photo:' + id); await delMedia('voice:' + id);
     if (photoUrls[id]) { URL.revokeObjectURL(photoUrls[id]); delete photoUrls[id]; }
+    if (songUrls[id]) { URL.revokeObjectURL(songUrls[id]); delete songUrls[id]; }
     await loadCustom(); renderParent();
   }
 });
@@ -988,23 +1114,26 @@ $('voiceList').addEventListener('change', async (e) => {
   if (!id || !f) return;
   await putMedia('voice:' + id, f); renderParent();
 });
-$('addRecBtn').addEventListener('click', () => openRec('__new', $('addName').value.trim() || 'mục mới'));
+$('addRecBtn').addEventListener('click', () => openRec('__new', $('addName').value.trim() || 'mục mới', $('addKind').value === 'songs' ? 120 : 5));
 $('addKind').addEventListener('change', (e) => {
   const k = e.target.value;
   $('addSoundWrap').style.display = (k === 'animals' || k === 'vehicles') ? '' : 'none';
-  $('addNameLabel').textContent = k === 'family' ? 'Tên gọi (ví dụ: Ba, Mẹ, Bà nội)' : k === 'vehicles' ? 'Tên gọi (ví dụ: Xe đạp)' : k === 'fruits' ? 'Tên gọi (ví dụ: Quả ổi)' : k === 'objects' ? 'Tên gọi (ví dụ: Cái gối)' : 'Tên gọi (ví dụ: Con mèo Mướp)';
+  $('addAudioLabel').textContent = k === 'songs' ? 'Bài hát (bắt buộc): ba mẹ hát hoặc chọn file nhạc' : 'Giọng ba mẹ (không bắt buộc)';
+  $('addRecBtn').textContent = k === 'songs' ? 'Ghi âm ba mẹ hát (tối đa 2 phút)' : 'Ghi âm giọng ba mẹ';
+  $('addNameLabel').textContent = k === 'songs' ? 'Tên bài hát (ví dụ: Một con vịt)' : k === 'family' ? 'Tên gọi (ví dụ: Ba, Mẹ, Bà nội)' : k === 'vehicles' ? 'Tên gọi (ví dụ: Xe đạp)' : k === 'fruits' ? 'Tên gọi (ví dụ: Quả ổi)' : k === 'objects' ? 'Tên gọi (ví dụ: Cái gối)' : 'Tên gọi (ví dụ: Con mèo Mướp)';
 });
 $('addForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('addName').value.trim(); const photo = $('addPhoto').files[0]; const audio = pendingAudio || $('addAudio').files[0];
   if (!name || !photo) { $('addNote').textContent = 'Cần có tên và ảnh.'; return; }
+  if ($('addKind').value === 'songs' && !audio) { $('addNote').textContent = 'Bài hát cần có ghi âm hoặc file nhạc.'; return; }
   const id = 'c' + Date.now().toString(36);
   const kind = $('addKind').value;
   await putMedia('photo:' + id, photo);
   if (audio) await putMedia('voice:' + id, audio);
   await putItem({id, kind, name, sound: (kind === 'animals' || kind === 'vehicles') ? $('addSound').value.trim() : ''});
-  e.target.reset(); pendingAudio = null; $('addRecNote').textContent = ''; $('addSoundWrap').style.display = ''; $('addNameLabel').textContent = 'Tên gọi (ví dụ: Con mèo Mướp)';
-  $('addNote').textContent = 'Đã thêm "' + name + '" vào ' + {animals:'Con gì đây?', vehicles:'Xe cộ', fruits:'Trái cây', objects:'Đồ vật', family:'Gia đình'}[kind] + '.';
+  e.target.reset(); pendingAudio = null; $('addRecNote').textContent = ''; $('addSoundWrap').style.display = ''; $('addNameLabel').textContent = 'Tên gọi (ví dụ: Con mèo Mướp)'; $('addAudioLabel').textContent = 'Giọng ba mẹ (không bắt buộc)'; $('addRecBtn').textContent = 'Ghi âm giọng ba mẹ';
+  $('addNote').textContent = 'Đã thêm "' + name + '" vào ' + {animals:'Con gì đây?', vehicles:'Xe cộ', fruits:'Trái cây', objects:'Đồ vật', family:'Gia đình', songs:'Bài hát'}[kind] + '.';
   await loadCustom(); renderParent();
 });
 
