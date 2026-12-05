@@ -712,16 +712,18 @@ const ac = () => {
   try {
     if (actx && actx.state === 'closed') { actx = null; master = null; }
     if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); master = null; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
-    if (actx.state !== 'running') {
-      // iPhone: giọng đọc có thể làm bộ phát bị "ngắt" (interrupted) – bật lại, không được thì tạo mới
-      const c = actx;
-      try { const pr = c.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
-      setTimeout(() => { if (actx === c && c.state !== 'running' && !document.hidden) { try { c.close(); } catch (e) {} actx = null; master = null; } }, 450);
-    }
+    if (actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} }
   } catch (e) { actx = null; master = null; }
   return actx;
 };
-const wakeAudio = () => { if (actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } };
+// iPhone chỉ cho bật âm thanh khi nhấc tay; bị giọng đọc "ngắt" mà không bật lại được thì bỏ bộ phát cũ, lần chạm sau tạo bộ mới
+const wakeAudio = () => {
+  const c = actx; if (!c || c.state === 'running') return;
+  try { const pr = c.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+  setTimeout(() => { if (actx === c && c.state !== 'running' && !document.hidden) { try { c.close(); } catch (e) {} actx = null; master = null; } }, 600);
+};
+// Chỉ dừng giọng đọc khi nó đang nói: gọi cancel() lúc không có gì để dừng làm iPhone ngắt tiếng đàn
+const hush = () => { try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch (e) {} };
 document.addEventListener('touchend', wakeAudio, true);
 document.addEventListener('click', wakeAudio, true);
 let master = null;
@@ -817,7 +819,7 @@ const gSongs = async () => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const it = items.find((x) => x.id === b.dataset.id);
     const same = SONG.id === it.id;
-    stopSong(); try { synth && synth.cancel(); } catch (err) {}
+    stopSong(); hush();
     if (same) return;
     SONG.id = it.id; b.classList.add('playing');
     const beat = () => { const r = b.getBoundingClientRect(); flyNote(r.left + r.width / 2 + (Math.random() * 50 - 25), r.top + 24); };
@@ -861,7 +863,7 @@ const gMusic = () => {
     if (sb) { song = sb.dataset.song ? SONGS.find((x) => x.id === sb.dataset.song) : null; idx = 0; render(); ac(); return; }
     const k = e.target.closest('[data-f]'), d = e.target.closest('.drum');
     if (!k && !d) return;
-    try { synth && synth.cancel(); } catch (err) {}
+    hush();
     flyNote(e.clientX, e.clientY);
     if (d) { boom(); pulse(d, 'hit'); return; }
     if (!song) { tone(+k.dataset.f); pulse(k, 'hit'); return; }
