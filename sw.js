@@ -1,6 +1,6 @@
 // Lưu game vào máy để chơi được khi không có mạng.
 // Khi sửa game, đổi số phiên bản để điện thoại tải bản mới.
-const CACHE = 'choi-cung-sam-v4';
+const CACHE = 'choi-cung-sam-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

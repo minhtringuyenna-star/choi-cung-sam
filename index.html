@@ -635,6 +635,7 @@ const openGame = (id) => {
   $('game').style.background = g.screen;
   $('gameIcon').innerHTML = ICONS[id].replace('<svg ', '<svg width="52" height="52" aria-hidden="true" ');
   curGame = id; $('rotBtn').hidden = !ROT_GAMES.includes(id);
+  if (ROT_GAMES.includes(id)) { const c = ac(); const m = out(); if (c && m) { try { m.gain.cancelScheduledValues(c.currentTime); m.gain.setValueAtTime(1, c.currentTime); } catch (e) {} } }
   show('game'); applyLand();
   $('gameBody').onclick = null; $('gameBody').onpointerdown = null;
   ({animals:gAnimals, colors:gColors, count:gCount, shapes:gShapes, body:gBody, objects:gObjects, vehicles:gVehicles, fruits:gFruits, family:gFamily, music:gMusic, songs:gSongs, memory:gMemory, shadow:gShadow, sort:gSort})[id](g);
@@ -709,11 +710,20 @@ const gFamily = (g) => tileGame(g, withCustom([], {}, 'family'), 'Ai đây nhỉ
 let actx = null;
 const ac = () => {
   try {
-    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
-    if (actx.state === 'suspended') actx.resume();
-  } catch (e) { actx = null; }
+    if (actx && actx.state === 'closed') { actx = null; master = null; }
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); master = null; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} }
+    if (actx.state !== 'running') {
+      // iPhone: giọng đọc có thể làm bộ phát bị "ngắt" (interrupted) – bật lại, không được thì tạo mới
+      const c = actx;
+      try { const pr = c.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {}
+      setTimeout(() => { if (actx === c && c.state !== 'running' && !document.hidden) { try { c.close(); } catch (e) {} actx = null; master = null; } }, 450);
+    }
+  } catch (e) { actx = null; master = null; }
   return actx;
 };
+const wakeAudio = () => { if (actx && actx.state !== 'running') { try { const pr = actx.resume(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) {} } };
+document.addEventListener('touchend', wakeAudio, true);
+document.addEventListener('click', wakeAudio, true);
 let master = null;
 const out = () => { const c = ac(); if (!c) return null; if (!master) { master = c.createGain(); master.gain.value = 1; master.connect(c.destination); } return master; };
 const tone = (f, when, len, vol, wave) => {
@@ -845,10 +855,10 @@ const gMusic = () => {
     const k = body.querySelector(`.xylo [data-n="${song.notes[idx].n}"]`); if (k) k.classList.add('next');
   };
   const intro = () => speak(song ? 'Gõ theo phím đang nhún nhé!' : 'Mình cùng chơi nhạc nào!');
-  repeatFn = intro; intro();
+  repeatFn = intro;
   body.onpointerdown = (e) => {
     const sb = e.target.closest('[data-song]');
-    if (sb) { song = sb.dataset.song ? SONGS.find((x) => x.id === sb.dataset.song) : null; idx = 0; render(); intro(); return; }
+    if (sb) { song = sb.dataset.song ? SONGS.find((x) => x.id === sb.dataset.song) : null; idx = 0; render(); ac(); return; }
     const k = e.target.closest('[data-f]'), d = e.target.closest('.drum');
     if (!k && !d) return;
     try { synth && synth.cancel(); } catch (err) {}
@@ -1123,14 +1133,17 @@ $('testVoice').addEventListener('click', () => {
   if (!synth) { st.className = 'status bad'; st.textContent = 'Trình duyệt này không có giọng đọc.'; return; }
   let started = false;
   st.className = 'status'; st.textContent = 'Đang thử…';
-  speak('Xin chào ' + S.name + '! Mình cùng chơi nhé!', () => { started = true; st.className = 'status ok'; st.textContent = 'Giọng đọc chạy bình thường. Nếu vẫn không nghe: bật chuông ở nút bên hông máy và tăng âm lượng.'; });
+  const c = ac(); const m = out(); if (c && m) { try { m.gain.setValueAtTime(1, c.currentTime); } catch (err) {} }
+  tone(659.25); setTimeout(() => tone(783.99), 220);
+  setTimeout(() => speak('Xin chào ' + S.name + '! Mình cùng chơi nhé!', () => { started = true; }), 700);
   setTimeout(() => {
-    if (started) return;
-    st.className = 'status bad';
-    st.textContent = inFrame
-      ? 'Giọng đọc không chạy. Game đang mở bên trong Claude, nơi âm thanh có thể bị chặn: hãy mở bằng link riêng (GitHub Pages) trong Safari.'
-      : 'Giọng đọc không chạy. Kiểm tra giọng tiếng Việt (dòng phía trên), rồi tắt hẳn Safari và mở lại game.';
-  }, 2500);
+    const voice = started ? 'Giọng đọc: chạy bình thường.' : (inFrame
+      ? 'Giọng đọc: không chạy. Game đang mở bên trong Claude, nơi âm thanh có thể bị chặn: hãy mở bằng link GitHub trong Safari.'
+      : 'Giọng đọc: không chạy. Kiểm tra giọng tiếng Việt (dòng phía trên), rồi tắt hẳn Safari và mở lại game.');
+    const music = actx && actx.state === 'running' ? 'Tiếng đàn: chạy bình thường (vừa phát 2 nốt).' : 'Tiếng đàn: chưa chạy. Bấm Nghe thử lần nữa; nếu vẫn vậy, tắt hẳn Safari rồi mở lại.';
+    st.className = 'status ' + (started && actx && actx.state === 'running' ? 'ok' : 'bad');
+    st.textContent = voice + ' ' + music + ' Có chạy mà vẫn không nghe thấy: bật chuông ở nút bên hông máy và tăng âm lượng.';
+  }, 3300);
 });
 $('kidName').addEventListener('change', (e) => { S.name = e.target.value.trim() || 'Sam'; saveS(); });
 $('gameChecks').addEventListener('change', (e) => {
