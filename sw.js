@@ -1,7 +1,7 @@
 // Lưu game vào máy để chơi được khi không có mạng.
 // Trang chính (index.html) luôn lấy bản mới nhất khi có mạng; mất mạng thì dùng bản đã lưu.
 // Khi sửa game, tăng số phiên bản ở đây và APP_VERSION trong index.html.
-const CACHE = 'choi-cung-sam-v7';
+const CACHE = 'choi-cung-sam-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

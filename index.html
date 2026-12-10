@@ -71,6 +71,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .card2 svg{width:80%;pointer-events:none}
 .card2.open{background:#fff;box-shadow:0 6px 0 #DCD3F7}
 .card2.done{background:#fff;box-shadow:0 6px 0 #BFE8D0;outline:5px solid #4CC38A;outline-offset:-5px}
+.card2{min-height:0;overflow:hidden}
+.card2 svg,.card2 img{width:78%;max-height:88%;pointer-events:none}
+.card2 img{object-fit:cover;border-radius:16px;aspect-ratio:1/1;height:auto}
+.card2.color svg{width:70%}
+.card2.hint{box-shadow:0 0 0 6px #FFC93C,0 6px 0 #6B3FD6;animation:bounce .5s 2}
+.cards{position:relative;grid-auto-rows:minmax(0,1fr)}
+.memwrap{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+.memlevel{display:flex;justify-content:center;gap:6px;flex:none;padding-bottom:8px}
+.memlevel i{width:12px;height:12px;border-radius:6px;background:#D6DBEA;display:block}
+.memlevel i.on{background:#8B5CF6}
+.reward{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:3}
+.reward .rc{width:min(78%,340px);aspect-ratio:1/1;background:#fff;border-radius:36px;box-shadow:0 10px 0 #DCD3F7,0 24px 48px rgba(31,42,68,.18);display:flex;align-items:center;justify-content:center;animation:popin .35s ease-out}
+.reward .rc svg,.reward .rc img{width:80%;max-height:80%}
+.reward .rc img{object-fit:cover;border-radius:24px;aspect-ratio:1/1;height:auto}
+@keyframes popin{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
 .xylo{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:0}
 .xylo button{flex:1;border-radius:18px;box-shadow:0 6px 0 rgba(0,0,0,.18);transition:transform .12s}
 .xylo button:active,.xylo button.hit{transform:translateY(5px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
@@ -119,6 +134,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .card{background:#fff;border-radius:20px;padding:14px 16px;margin-top:12px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .seg button,.btn{min-height:44px;border-radius:14px;background:#E8EDF7;font-weight:700;font-size:16px;padding:0 12px}
+.seg button{padding:0 4px;font-size:15px;line-height:1.15}
 .seg button[aria-pressed=true],.btn.primary{background:var(--blue);color:#fff}
 .btn.warn{background:#FFE3E3;color:#9B1C22}
 .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
@@ -218,7 +234,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     <h2 style="margin-top:12px">Đếm số đến</h2>
     <div class="seg" id="segCount"></div>
     <h2 style="margin-top:12px">Lật thẻ</h2>
+    <p class="note" style="margin:0 0 6px" id="memLevelNote"></p>
+    <p class="note" style="margin:0 0 4px">Số thẻ tối đa (game tự lên, xuống cấp từ 4 thẻ)</p>
     <div class="seg" id="segPairs"></div>
+    <p class="note" style="margin:8px 0 4px">Nhìn trước khi úp thẻ</p>
+    <div class="seg" id="segPeek"></div>
+    <p class="note" style="margin:8px 0 4px">Bộ thẻ</p>
+    <div class="checks" id="memDecks"></div>
   </div>
 
   <div class="card">
@@ -442,10 +464,10 @@ for (const x of SHAPES) x.en = SHAPE_EN[x.id];
 const PARTS_EN = {mat:'eyes', mui:'nose', mieng:'mouth', tai:'ears', toc:'hair', tay:'hands', chan:'feet', bung:'tummy'};
 const NUMS_EN = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five'];
 const cap = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 
 /* ---------- LƯU TRỮ ---------- */
-const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, land:false, lang:'vi', enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
+const DEF = {minutes:10, rate:'slow', name:'Sam', mode:'listen', countTo:5, pairs:2, land:false, lang:'vi', memMax:8, peek:3, memLevel:2, memDecks:{animals:true,fruits:true,vehicles:true,objects:true,colors:true,shapes:true,family:true}, enabled:{songs:true,animals:true,colors:true,count:true,shapes:true,body:true,objects:true,vehicles:true,fruits:true,family:true,music:true,memory:true,shadow:true,sort:true}};
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem('ccs-settings'); if (raw) { const p = JSON.parse(raw); S = Object.assign(S, p); S.enabled = Object.assign({}, DEF.enabled, p.enabled || {}); } } catch (e) {}
 const saveS = () => { try { localStorage.setItem('ccs-settings', JSON.stringify(S)); } catch (e) {} };
@@ -943,40 +965,111 @@ const gMusic = () => {
   render();
 };
 
-/* --- Lật thẻ tìm 2 hình giống nhau --- */
+/* --- Lật thẻ tìm 2 hình giống nhau: nhiều bộ thẻ, nhìn trước, tự lên cấp, gợi ý, thẻ thưởng --- */
+const MEM_DECKS = [
+  {id:'animals', title:'Con vật'}, {id:'fruits', title:'Trái cây'}, {id:'vehicles', title:'Xe cộ'}, {id:'objects', title:'Đồ vật'},
+  {id:'colors', title:'Màu sắc'}, {id:'shapes', title:'Hình khối'}, {id:'family', title:'Gia đình'}
+];
+const deckItems = (id) => {
+  const mine = (kind) => custom.filter((c) => c.kind === kind && photoUrls[c.id]).map((c) => ({...c, img:photoUrls[c.id]}));
+  if (id === 'animals') return ANIMALS.map((a) => ({...a, svg:A[a.id]})).concat(mine('animals'));
+  if (id === 'fruits') return FRUITS.map((f) => ({...f, svg:F[f.id]})).concat(mine('fruits'));
+  if (id === 'vehicles') return VEHICLES.map((v) => ({...v, svg:V[v.id]})).concat(mine('vehicles'));
+  if (id === 'objects') return OBJECTS.map((o) => ({...o, svg:O[o.id]})).concat(mine('objects'));
+  if (id === 'colors') return COLORS.map((c) => ({id:'m_' + c.id, name:c.name, en:cap(c.en), color:true, svg:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="' + c.hex + '"/><ellipse cx="36" cy="34" rx="10" ry="6" fill="#fff" opacity=".35"/></svg>'}));
+  if (id === 'shapes') return SHAPES.map((x) => ({...x, svg:SH[x.id]}));
+  if (id === 'family') return mine('family');
+  return [];
+};
+let memDeckTurn = 0;
 const gMemory = () => {
   const body = $('gameBody');
-  const pool = ANIMALS.slice(0, 8).map((a) => ({...a, svg:A[a.id]})).concat(FRUITS.map((f) => ({...f, svg:F[f.id]})));
-  let cards = [], open = [], busy = false;
+  let cards = [], open = [], busy = true, misses = 0, wrongRun = 0, goodRounds = 0, pairs = 2;
+  const maxPairs = () => Math.max(2, Math.min(4, Math.floor((S.memMax || 8) / 2)));
+  const hello = () => speakL('Tìm hai hình giống nhau nào!', 'Find two pictures that match!');
+  const back = STAR.replace('#FFC93C', '#B79BFA');
+  const draw = (reward) => {
+    const cols = 2;
+    body.innerHTML = `<div class="memwrap">
+      <div class="memlevel" role="img" aria-label="Mức ${pairs * 2} thẻ">${[2, 3, 4].slice(0, maxPairs() - 1).map((l) => `<i class="${l <= pairs ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="cards" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${cards.map((c) => {
+        const face = c.open || c.done;
+        return `<button class="card2${face ? ' open' : ''}${c.done ? ' done' : ''}${c.it.color ? ' color' : ''}${c.hint ? ' hint' : ''}" data-k="${c.k}" aria-label="${face ? esc(c.it.name) : 'Thẻ úp'}">${face ? pic(c.it) : back}</button>`;
+      }).join('')}</div>
+      ${reward ? `<div class="reward" aria-hidden="true"><div class="rc">${pic(reward)}</div></div>` : ''}
+    </div>`;
+  };
+  const pickDeck = (need) => {
+    const on = MEM_DECKS.filter((d) => (S.memDecks || {})[d.id] !== false);
+    const list = (on.length ? on : MEM_DECKS).map((d) => ({d, items:deckItems(d.id)})).filter((x) => x.items.length >= need);
+    if (!list.length) return deckItems('animals');
+    const x = list[memDeckTurn % list.length]; memDeckTurn++;
+    return x.items;
+  };
   const deal = () => {
     newRound();
-    const n = S.pairs === 3 ? 3 : 2;
-    const pick = shuffle(pool).slice(0, n);
-    cards = shuffle(pick.concat(pick)).map((it, i) => ({k:i, it, open:false, done:false}));
-    open = []; busy = false; draw();
-    speakL('Tìm hai hình giống nhau nào!', 'Find two pictures that match!');
+    pairs = Math.max(2, Math.min(maxPairs(), S.memLevel || 2));
+    const pick = shuffle(pickDeck(pairs)).slice(0, pairs);
+    cards = shuffle(pick.concat(pick)).map((it, i) => ({k:i, it, open:false, done:false, hint:false}));
+    open = []; misses = 0; wrongRun = 0;
+    const peek = S.peek === undefined ? 3 : S.peek;
+    if (peek > 0) {
+      busy = true;
+      for (const c of cards) c.open = true;
+      draw();
+      speakL(S.name + ' nhìn kỹ nhé!', 'Look carefully!');
+      setTimeout(stillHere(() => { for (const c of cards) c.open = false; busy = false; draw(); hello(); }), peek * 1000 + 600);
+    } else { busy = false; draw(); hello(); }
   };
-  const draw = () => {
-    body.innerHTML = `<div class="cards" style="grid-template-columns:repeat(2,minmax(0,1fr))">${cards.map((c) =>
-      `<button class="card2${c.open || c.done ? ' open' : ''}${c.done ? ' done' : ''}" data-k="${c.k}" aria-label="${c.open || c.done ? esc(c.it.name) : 'Thẻ úp'}">${c.open || c.done ? c.it.svg : STAR.replace('#FFC93C', '#B79BFA')}</button>`).join('')}</div>`;
+  const levelUpdate = () => {
+    if (misses <= pairs) goodRounds++; else goodRounds = 0;
+    let msg = null;
+    if (goodRounds >= 2 && pairs < maxPairs()) { S.memLevel = pairs + 1; goodRounds = 0; msg = ['Giỏi quá! Thêm thẻ nào!', 'Great! More cards!']; }
+    else if (misses >= pairs * 3 && pairs > 2) { S.memLevel = pairs - 1; goodRounds = 0; }
+    else S.memLevel = pairs;
+    saveS();
+    return msg;
   };
-  repeatFn = () => speakL('Tìm hai hình giống nhau nào!', 'Find two pictures that match!');
+  const showHint = () => {
+    const left = cards.filter((x) => !x.done && !x.open);
+    const a = left[0]; if (!a) return;
+    const b = left.find((x) => x !== a && x.it.id === a.it.id); if (!b) return;
+    a.hint = b.hint = true; draw();
+    setTimeout(stillHere(() => { a.hint = b.hint = false; draw(); }), 1200);
+  };
+  repeatFn = hello;
   body.onclick = (e) => {
-    const b = e.target.closest('[data-k]'); if (!b || busy) return;
-    const c = cards[+b.dataset.k]; if (c.open || c.done) return;
+    const el = e.target.closest('[data-k]'); if (!el || busy) return;
+    const c = cards[+el.dataset.k]; if (c.open || c.done) return;
     c.open = true; open.push(c); draw();
-    const el = body.querySelector(`[data-k="${c.k}"]`); if (el) pulse(el, 'bounce');
-    speakParts(itemParts(c.it, c.it.name));
-    if (open.length === 2) {
-      const [a, b2] = open;
-      if (a.it.id === b2.it.id) {
-        a.done = b2.done = true; a.open = b2.open = false; open = [];
-        setTimeout(() => { draw(); sayAll(L('Giống nhau rồi!', 'Match!')); }, 500);
-        if (cards.every((x) => x.done)) { setTimeout(stillHere(() => { confetti(); speakL('Giỏi lắm, ' + S.name + '! Tìm hết rồi!', 'Great job, ' + S.name + '! All done!'); }), 1400); setTimeout(stillHere(deal), 4600); }
-      } else {
-        busy = true;
-        setTimeout(stillHere(() => { a.open = b2.open = false; open = []; busy = false; draw(); }), 1500);
-      }
+    const el2 = body.querySelector(`[data-k="${c.k}"]`); if (el2) pulse(el2, 'bounce');
+    if (open.length < 2) { speakParts(itemParts(c.it, c.it.name)); return; }
+    const [a, b] = open; open = [];
+    if (a.it.id === b.it.id) {
+      a.done = b.done = true; a.open = b.open = false; wrongRun = 0; busy = true;
+      const it = a.it;
+      setTimeout(stillHere(() => {
+        draw(it);
+        speakParts(itemParts(it, it.name + (it.sound ? '. ' + it.sound : '')));
+        setTimeout(stillHere(() => {
+          draw(); busy = false;
+          if (cards.every((x) => x.done)) {
+            busy = true;
+            const msg = levelUpdate();
+            confetti();
+            speakL('Giỏi lắm, ' + S.name + '! Tìm hết rồi!', 'Great job, ' + S.name + '! All done!');
+            if (msg) setTimeout(stillHere(() => speakL(msg[0], msg[1])), 2200);
+            setTimeout(stillHere(deal), msg ? 4800 : 3600);
+          }
+        }), 2100);
+      }), 350);
+    } else {
+      speakParts(itemParts(c.it, c.it.name));
+      misses++; wrongRun++; busy = true;
+      setTimeout(stillHere(() => {
+        a.open = b.open = false; busy = false; draw();
+        if (wrongRun >= 3) { wrongRun = 0; showHint(); }
+      }), 1500);
     }
   };
   deal();
@@ -1153,7 +1246,10 @@ const renderParent = async () => {
   $('verNote').textContent = 'Phiên bản ' + APP_VERSION;
   $('segMode').innerHTML = [['listen','Nghe tên'],['find','Tìm hình']].map(([k,l]) => `<button type="button" data-mode="${k}" aria-pressed="${S.mode === k}">${l}</button>`).join('');
   $('segCount').innerHTML = [3,5].map((k) => `<button type="button" data-count="${k}" aria-pressed="${S.countTo === k}">${k}</button>`).join('');
-  $('segPairs').innerHTML = [[2,'4 thẻ'],[3,'6 thẻ']].map(([k,l]) => `<button type="button" data-pairs="${k}" aria-pressed="${S.pairs === k}">${l}</button>`).join('');
+  $('segPairs').innerHTML = [4, 6, 8].map((k) => `<button type="button" data-memmax="${k}" aria-pressed="${(S.memMax || 8) === k}">${k} thẻ</button>`).join('');
+  $('segPeek').innerHTML = [[0,'Tắt'],[2,'2 giây'],[3,'3 giây'],[5,'5 giây']].map(([k,l]) => `<button type="button" data-peek="${k}" aria-pressed="${(S.peek === undefined ? 3 : S.peek) === k}">${l}</button>`).join('');
+  $('memDecks').innerHTML = MEM_DECKS.map((d) => `<label><input type="checkbox" data-deck="${d.id}" ${(S.memDecks || {})[d.id] !== false ? 'checked' : ''}>${d.title}</label>`).join('');
+  $('memLevelNote').textContent = 'Bé đang chơi ở mức ' + (Math.min(S.memLevel || 2, Math.floor((S.memMax || 8) / 2)) * 2) + ' thẻ.';
   $('gameChecks').innerHTML = GAMES.map((g) => `<label><input type="checkbox" data-en="${g.id}" ${S.enabled[g.id] ? 'checked' : ''}>${g.title}</label>`).join('') +
     (custom.some((c) => c.kind === 'family') ? '' : '<p class="note" style="grid-column:1/-1;margin:0">Trò Gia đình chỉ hiện khi ba mẹ đã thêm ảnh ở mục "Thêm con vật hoặc đồ vật mới", loại Gia đình.</p>');
   renderVoiceNote();
@@ -1183,7 +1279,8 @@ $('parent').addEventListener('click', async (e) => {
   else if (t.dataset.mode) { S.mode = t.dataset.mode; saveS(); renderParent(); }
   else if (t.dataset.lang) { S.lang = t.dataset.lang; saveS(); renderParent(); if (S.lang !== 'vi') speakL('Con mèo.', 'Cat!'); }
   else if (t.dataset.count) { S.countTo = +t.dataset.count; saveS(); renderParent(); }
-  else if (t.dataset.pairs) { S.pairs = +t.dataset.pairs; saveS(); renderParent(); }
+  else if (t.dataset.memmax) { S.memMax = +t.dataset.memmax; S.memLevel = Math.min(S.memLevel || 2, S.memMax / 2); saveS(); renderParent(); }
+  else if (t.dataset.peek !== undefined) { S.peek = +t.dataset.peek; saveS(); renderParent(); }
   else if (t.dataset.rec) { openRec(t.dataset.rec, t.dataset.name); }
   else if (t.dataset.play) { speakItem(t.dataset.play, ''); }
   else if (t.dataset.unvoice) { await delMedia('voice:' + t.dataset.unvoice); renderParent(); }
@@ -1214,6 +1311,12 @@ $('testVoice').addEventListener('click', () => {
   }, 3300);
 });
 $('kidName').addEventListener('change', (e) => { S.name = e.target.value.trim() || 'Sam'; saveS(); });
+$('memDecks').addEventListener('change', (e) => {
+  const id = e.target.dataset.deck; if (!id) return;
+  S.memDecks = Object.assign({}, S.memDecks || {}, {[id]: e.target.checked});
+  if (!MEM_DECKS.some((d) => S.memDecks[d.id] !== false)) { S.memDecks[id] = true; e.target.checked = true; }
+  saveS();
+});
 $('gameChecks').addEventListener('change', (e) => {
   const id = e.target.dataset.en; if (!id) return;
   S.enabled[id] = e.target.checked;
@@ -1276,6 +1379,10 @@ const cleanSettings = (x) => {
   if ([2, 3].includes(x.pairs)) o.pairs = x.pairs;
   if (typeof x.land === 'boolean') o.land = x.land;
   if (['vi', 'bi', 'en'].includes(x.lang)) o.lang = x.lang;
+  if ([4, 6, 8].includes(x.memMax)) o.memMax = x.memMax;
+  if ([0, 2, 3, 5].includes(x.peek)) o.peek = x.peek;
+  if ([2, 3, 4].includes(x.memLevel)) o.memLevel = x.memLevel;
+  if (x.memDecks && typeof x.memDecks === 'object') { o.memDecks = {}; for (const d of MEM_DECKS) o.memDecks[d.id] = x.memDecks[d.id] !== false; }
   if (x.enabled && typeof x.enabled === 'object') { o.enabled = {...S.enabled}; for (const g of GAMES) if (typeof x.enabled[g.id] === 'boolean') o.enabled[g.id] = x.enabled[g.id]; }
   return o;
 };
